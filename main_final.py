@@ -108,6 +108,9 @@ def run_waiting_loaded_multicore(job_path=None, once=False):
         return loaded_pepsickle[path]
 
     from mhcflurry import class1_presentation_predictor as mhc
+    if os.environ.get("EXPITOPE_EMBEDDING_PYTHON"):
+        import tensorflow as tf
+        tf.config.set_visible_devices([], "GPU")
     predictor = mhc.Class1PresentationPredictor.load()
 
     import torch

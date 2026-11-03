@@ -34,6 +34,7 @@ requirements_expitope3.txt
 __pycache__/
 *.py[cod]
 .venv/
+.venv-embedding-gpu/
 venv/
 .pytest_cache/
 *.gidx

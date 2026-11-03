@@ -1,0 +1,6 @@
+# Install torch from https://download.pytorch.org/whl/cu128 first.
+# Keep this environment separate: pepsickle 0.2.2 pins torch==1.13.1.
+torch==2.7.1
+transformers==4.29.2
+sentencepiece==0.1.99
+numpy==1.24.3

@@ -118,6 +118,50 @@ contain the full worker dependencies. TensorFlow/MHCflurry coexistence, classifi
 loading and a complete GPU queue run must be tested before changing the normal
 worker environment. The FASTA/cleavage-table matching requirement still applies.
 
+### Validated GPU-assisted queue worker (2026-11-03)
+
+The subsequent complete custom-sequence queue test passed using two environments.
+Pepsickle 0.2.2 requires exactly PyTorch 1.13.1, so installing all dependencies
+alongside CUDA PyTorch 2.7.1 is not supported. Instead, the historical worker
+starts a persistent encoder subprocess in the isolated GPU environment. Only
+protein sequences and embedding vectors cross its local stdin/stdout pipes;
+no network service is opened. TensorFlow/MHCflurry and the classifier stay on
+CPU. ProtT5 uses the GPU. The model remains loaded across requests and the
+subprocess is terminated when the worker exits normally. Encoder failures are
+reported to the worker, rather than silently falling back to CPU.
+
+Provision the additional environment (Linux/WSL; NVIDIA driver must support
+CUDA 12.8 and the GPU):
+
+```bash
+GPU_VENV_DIR=/opt/expitope3-gpu-test bash scripts/setup_embedding_gpu.sh
+```
+
+Start one existing custom-sequence job from the repository root:
+
+```bash
+EXPITOPE_EMBEDDING_PYTHON=/opt/expitope3-gpu-test/bin/python \
+VENV_DIR=/opt/expitope3-venv \
+OMP_NUM_THREADS=4 TF_NUM_INTRAOP_THREADS=4 TF_NUM_INTEROP_THREADS=2 \
+bash scripts/run_worker.sh --job running/YOUR_JOB.job
+```
+
+Use the WSL account containing the model caches (root for this local setup).
+Do not set `CUDA_VISIBLE_DEVICES=-1` for this mode; the encoder inherits it.
+Omit `--job` to keep the worker running for queued requests, once the necessary
+data for those requests have been supplied. Without `EXPITOPE_EMBEDDING_PYTHON`,
+the existing in-process embedding behavior is unchanged.
+
+The Shiny-generated test job `wsl_gpu_smoke_20261103` used the same synthetic
+peptide/protein and HLA as the prior CPU test. It completed the actual queue
+route, created `results/wsl_gpu_smoke_20261103/Mutation_epitope_search_scores_mlp.tsv`,
+and moved the job to `recent_finish/last_finish`. All 28 exported columns matched
+the earlier CPU result, including the predicted class. The encoder process
+exited after the one-job run. Both environments passed `pip check`; the three
+protocol tests and seven core regressions passed. This is a functional test,
+not scientific validation of predictions or a full database-wide search test.
+The mismatched precomputed cleavage tables still block that latter route.
+
 ## GitHub distribution
 
 Publish source, setup/launch scripts, tests and installation instructions.

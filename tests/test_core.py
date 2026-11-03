@@ -91,7 +91,7 @@ class CoreTests(unittest.TestCase):
                 source = path.read_text(encoding='utf-8')
                 compile(source, str(path), 'exec')
                 table = symtable.symtable(source, str(path), 'exec')
-                known = set(table.get_identifiers()) | set(dir(builtins))
+                known = set(table.get_identifiers()) | set(dir(builtins)) | {'__file__'}
                 pending = list(table.get_children())
                 while pending:
                     child = pending.pop()
