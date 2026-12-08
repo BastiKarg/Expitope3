@@ -9,6 +9,8 @@ testServer(function(input, output, session) {
   session$flushReact()
   session$setInputs(`plotly_selected-test` = '[{"key":"2"},{"key":"1"}]')
   stopifnot(identical(selection$table()$Epitope, c("B", "A")))
+  selection$clear()
+  stopifnot(nrow(selection$table()) == 0)
   session$setInputs(`plotly_selected-test` = '[{"key":"3"}]')
   stopifnot(identical(selection$table()$Epitope, "C"))
   session$setInputs(`plotly_click-test` = '{"key":"1"}')

@@ -18,11 +18,12 @@ link_plot_selection <- function(source, session) {
     ids <- indices(plotly::event_data("plotly_click", source = source, session = session, priority = "event"))
     selected(c(setdiff(selected(), ids), setdiff(ids, selected())))
   })
-  list(rows = rows, table = shiny::reactive(rows()[selected(), , drop = FALSE]))
+  list(rows = rows, clear = function() selected(integer()), table = shiny::reactive(rows()[selected(), , drop = FALSE]))
 }
 
 # Submission handler for the prediction form.
 configure_session <- function(input, output, session, config, HLAset) {
+  configure_ux(input, output, session, config, HLAset)
   submit_prediction <- function(suffix = "") {
     value <- function(id, default = "") {
       x <- input[[paste0(id, suffix)]]
@@ -36,11 +37,15 @@ configure_session <- function(input, output, session, config, HLAset) {
         "constitutive proteasomal (gbm)", "immunoproteasomal (gbm)",
         "constitutive proteasomal (nn)", "immunoproteasomal (nn)"))
       model <- match(value("model", "atlas_iedb"), c("atlas_iedb", "atlas", "iedb"))
-      write_prediction_job(peptide, value("hla2", "HLA-A*02:01"),
+      label <- project
+      project <- paste0(label, "-", basename(tempfile("job-")))
+      write_prediction_job(peptide, value("hla2"),
         as.numeric(value("radio_mismatches", 2)), project, cleavage, model,
         if (suffix == "") value("kmer", "normal_seq") else "normal_seq",
-        value("input6"), config$queue_dir)
-      message <- paste("Job queued for project", project,
+        value("input6"), config$queue_dir,
+        metadata = list(project_label = label), results_dir = config$results_dir)
+      session$userData$last_job(project)
+      message <- paste("Job queued for project", label,
                        "â€” processing requires the Linux prediction worker.")
       output[[paste0("results", suffix)]] <- renderText(message)
     }, error = function(e) {

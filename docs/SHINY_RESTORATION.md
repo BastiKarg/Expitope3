@@ -66,6 +66,10 @@ their respective Windows and Linux path mappings.
 
 ## Structure worker restoration
 
+For the recovered weights, isolated CPU environment, and current example-test
+status, see [TCRdock restoration](TCRDOCK_RESTORATION.md). This does not yet
+enable Shiny structure submissions.
+
 The supplied pipeline is **TCRdock plus Rosetta**, not interchangeable with a
 generic AlphaFold or ColabFold invocation. The local TCRdock checkout identifies
 commit `758ffb7e1d784a05b488f2720dc20ff534f64365`.
@@ -109,10 +113,10 @@ These checks do not validate model accuracy or a real GPU execution.
 
 The four supplied Rosetta score files were also read successfully (20, 1,
 170 and 3 rows). Trailing empty header fields are removed before parsing.
-The local `wsl --list --quiet` check reports that WSL is not installed.
+WSL Ubuntu-22.04 is now installed; custom-sequence queue execution has passed.
 
-The interface is published with these limitations; full worker end-to-end
-validation remains pending. No AlphaFold/Rosetta execution has been certified
+The interface retains the structure-submission limitations above. Custom-sequence
+worker execution passed; see README.md for current database/cleavage requirements. No AlphaFold/Rosetta execution has been certified
 by the UI smoke test.
 
 The restored `distPlot_server_new` histogram is loaded by the normal `app.R`

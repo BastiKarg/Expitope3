@@ -17,7 +17,7 @@ expression_plot <- function(data, kind, scale, ordering, tissue_groups, title) {
                   beeswarm = ggbeeswarm::geom_beeswarm(), stop("Unknown plot type"))
   p <- ggplot2::ggplot(data, ggplot2::aes(x = tissue, y = value, colour = tissue)) + layer +
     ggplot2::labs(title = title, x = "Study / tissue",
-                  y = if (scale == "log2") "log2(expression + 1)" else "Expression") +
+                  y = if (scale == "log2") "log2(TPM + 1)" else "Expression (TPM)") +
     ggplot2::theme_bw() + ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 60, hjust = 1),
                                        legend.position = "none")
   if ("group" %in% names(data)) p <- p + ggplot2::facet_wrap(~group, scales = "free_x")

@@ -1,0 +1,40 @@
+--- a/setup_for_alphafold.py
++++ b/setup_for_alphafold.py
+@@ -1,8 +1,6 @@
+ ######################################################################################88
+ import argparse
+-import torch
+ 
+-device = torch.device('cuda:1' if torch.cuda.is_available() else 'cpu')
+ 
+ required_columns = 'organism mhc_class mhc peptide va ja cdr3a vb jb cdr3b'.split()
+ 
+--- a/run_prediction.py
++++ b/run_prediction.py
+@@ -1,7 +1,5 @@
+ ######################################################################################88
+-import torch
+-
+-device = torch.device('cuda:1' if torch.cuda.is_available() else 'cpu')
++
+ 
+ import os
+ os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"]="false"
+@@ -93,7 +91,6 @@
+ 
+ if args.verbose:
+     import jax
+-    XLA_PYTHON_CLIENT_PREALLOCATE=false
+     from os import popen # just to get hostname for logging, not necessary
+     # print some logging info
+     platform = jax.local_devices()[0].platform
+--- a/predict_utils.py
++++ b/predict_utils.py
+@@ -1,7 +1,6 @@
+ ######################################################################################88
+ 
+ import time
+-time.sleep(10)
+ import sys
+ import os
+ from os.path import exists

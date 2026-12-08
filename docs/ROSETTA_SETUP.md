@@ -35,6 +35,35 @@ separate MPI toolchain/build as described in the official guide.
 Status: setup helper prepared, but no Linux/WSL Rosetta build or scientific
 end-to-end run has been executed on this Windows machine.
 
+## Local source installation prepared
+
+The supplied `kanu/rosetta_source_3.15_bundle.tar.bz2` was verified against
+the official MD5 (`e66ed0dacfe3ba680bc36caf7fb13568`) and fully extracted to
+`/opt/expitope3-rosetta-3.15/rosetta.source.release-408` in Ubuntu-22.04.
+Build tools (GCC 11, make, zlib development files) are installed.
+SCons dry-run for the three core applications succeeds. Compilation and
+executable tests have NOT been performed yet.
+
+Enter WSL from a Windows terminal (including a MobaXterm local terminal):
+
+```text
+wsl.exe -d Ubuntu-22.04 -u root
+```
+
+Then run inside WSL:
+
+```bash
+set -o pipefail
+cd /opt/expitope3-rosetta-3.15/rosetta.source.release-408/main/source
+python3 scons.py -j4 mode=release relax docking_prepack_protocol docking_protocol \
+  2>&1 | tee /opt/expitope3-rosetta-3.15/build.log
+```
+
+Keep the terminal open until this finishes. Rerunning the same command can
+reuse completed build products. Do not start a second build concurrently in
+the same source tree. A successful build is not yet a validated Expitope
+Rosetta workflow; binary startup and a small structure test must follow.
+
 The copied `kanu/3d/rosetta_bin_linux_2021.16.61629_bundle/main/` currently
 contains documentation/tests/tools but lacks `source/bin/` and `database/`.
 Its directory name alone does not indicate a complete executable installation.

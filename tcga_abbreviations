@@ -1,0 +1,34 @@
+Study Abbreviation	Study Name	Samples
+LAML	Acute Myeloid Leukemia	150
+ACC	Adrenocortical carcinoma	79
+BLCA	Bladder Urothelial Carcinoma	431
+LGG	Brain Lower Grade Glioma	532
+BRCA	Breast invasive carcinoma	1226
+CESC	Cervical squamous cell carcinoma and endocervical adenocarcinoma	309
+CHOL	Cholangiocarcinoma	44
+COAD	Colon adenocarcinoma	521
+ESCA	Esophageal carcinoma	174
+GBM	Glioblastoma multiforme	174
+HNSC	Head and Neck squamous cell carcinoma	548
+KICH	Kidney Chromophobe	90
+KIRC	Kidney renal clear cell carcinoma	613
+KIRP	Kidney renal papillary cell carcinoma	323
+LIHC	Liver hepatocellular carcinoma	424
+LUAD	Lung adenocarcinoma	598
+LUSC	Lung squamous cell carcinoma	551
+DLBC	Lymphoid Neoplasm Diffuse Large B-cell Lymphoma	48
+MESO	Mesothelioma	87
+OV	Ovarian serous cystadenocarcinoma	381
+PAAD	Pancreatic adenocarcinoma	183
+PCPG	Pheochromocytoma and Paraganglioma	187
+PRAD	Prostate adenocarcinoma	553
+READ	Rectum adenocarcinoma	177
+SARC	Sarcoma	265
+SKCM	Skin Cutaneous Melanoma	473
+STAD	Stomach adenocarcinoma	407
+TGCT	Testicular Germ Cell Tumors	156
+THYM	Thymoma	122
+THCA	Thyroid carcinoma	571
+UCS	Uterine Carcinosarcoma	57
+UCEC	Uterine Corpus Endometrial Carcinoma	589
+UVM	Uveal Melanoma	80

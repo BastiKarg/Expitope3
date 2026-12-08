@@ -55,8 +55,8 @@ reference-protein order consistent with the precomputed cleavage tables:
 
 - `database5/Expitope3_final_clean_database_singlev3.fa_new_clean`
 - `database5/pepsickle_default.tsv`
-- `database5/pepsickle_gbm_C.tsv` and `pepsickle_gbm_I.tsv`
-- `database5/pepsickle_nn_C.tsv` and `pepsickle_nn_I.tsv`
+- Optional matching variants: `database5/pepsickle_gbm_C.tsv`, `pepsickle_gbm_I.tsv`,
+  `pepsickle_nn_C.tsv`, and `pepsickle_nn_I.tsv`
 - `best_models/best_val_f1.2_9547_113.ckpt`
 - `best_models/atlas_best_val_f1.2_08846_47.ckpt`
 - Tissue expression tables in `Datenbanken_Ordner_v5/`
@@ -96,8 +96,8 @@ Fields, in order:
 7. Search mode: `normal_seq`, `indel`, `multigap`, or an integer k-mer length.
 8. Optional custom protein sequence.
 
-Queue files contain a single line without a separate header. The worker reads
-the fields as pandas column names. It selects the newest queued file first and
+Queue files contain a single line without a separate header. The worker splits
+the line into fields. It selects the newest queued file first and
 moves each completed job to `recent_finish/last_finish`, replacing that marker.
 Use trusted local job files: input validation and multi-user queue isolation are
 not implemented.
@@ -129,3 +129,33 @@ against real reference outputs. See [cleanup notes](docs/cleanup.md).
 No project license has been selected. Public visibility alone does not grant an
 open-source license. Third-party data, models, and dependencies retain their own
 terms.
+
+
+## Current restoration status
+
+See [UX changes and validation](docs/UX_UPDATE.md) and
+[historical TCRdock restoration](docs/TCRDOCK_RESTORATION.md).
+The Windows Shiny interface and Linux/WSL prediction worker are separate processes;
+restart both after updating. New jobs keep status, input, logs and provenance.
+The optional structure-submission workflow is still disabled.
+
+All cleavage choices temporarily use the default model/table, including custom
+sequence jobs. This is a compatibility setting, not equivalent to distinct
+constitutive/immunoproteasomal models. Requested choices remain in the input;
+`manifest.json` records `cleavage_default_only`, and the worker log records the
+actual choice. Existing variant files are left untouched. After supplying and
+validating matching variant tables, set `EXPITOPE_PEPSICKLE_DEFAULT_ONLY=0` when
+starting the worker to enable them. Missing/empty tables still fall back to default.
+
+Validate a table against the ordered FASTA before running database-wide jobs:
+
+```bash
+python scripts/check_cleavage_table.py \
+  database5/Expitope3_final_clean_database_singlev3.fa_new_clean \
+  database5/pepsickle_default.tsv
+```
+
+This checks complete residue coverage, sequential IDs/positions and probabilities.
+A report with nonzero `repeated_headers` requires cleaning before pandas loads it.
+Matching lengths/order do not prove which sequences generated the probabilities;
+retain the generation command and FASTA checksum with the dataset.

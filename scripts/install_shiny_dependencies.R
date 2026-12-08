@@ -6,7 +6,7 @@ dir.create(library_path, recursive = TRUE, showWarnings = FALSE)
 .libPaths(c(library_path, .libPaths()))
 options(repos = c(CRAN = "https://cloud.r-project.org"), timeout = 600)
 packages <- c(
-  "shiny", "ggplot2", "plotly", "ggbeeswarm", "data.table", "tidyr",
+  "jsonlite", "writexl", "shiny", "ggplot2", "plotly", "ggbeeswarm", "data.table", "tidyr",
   "magrittr", "dplyr", "stringr", "zip", "shinyBS", "Hmisc", "gdata",
   "shinyWidgets", "colourpicker", "htmlwidgets", "shinyjs", "shinycssloaders",
   "DT", "NGLVieweR", "Rpdb", "ggpubr", "rmarkdown", "pandoc", "BiocManager"
@@ -16,12 +16,14 @@ if (length(missing)) {
   install.packages(missing, lib = library_path,
                    type = if (.Platform$OS.type == "windows") "binary" else "source")
 }
-if (!requireNamespace("Biostrings", quietly = TRUE)) {
+bioc <- c("Biostrings", "pwalign")
+missing_bioc <- bioc[!vapply(bioc, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing_bioc)) {
   if (!requireNamespace("BiocManager", quietly = TRUE)) stop("BiocManager installation failed")
-  BiocManager::install("Biostrings", lib = library_path, ask = FALSE, update = FALSE,
+  BiocManager::install(missing_bioc, lib = library_path, ask = FALSE, update = FALSE,
                        type = if (.Platform$OS.type == "windows") "binary" else "source")
 }
-required <- c(packages, "Biostrings")
+required <- c(packages, bioc)
 missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing)) stop("Packages still unavailable: ", paste(missing, collapse = ", "))
 cat("Shiny dependencies installed in", library_path, "\n")

@@ -143,8 +143,8 @@ expression_gene_metadata <- function(files) {
              gene = sub("^[^_]+_([^_]+)_.*$", "\\1", ids), stringsAsFactors = FALSE)
 }
 
-write_prediction_job <- function(peptide, hla, mismatches, project, cleavage, model,
-                                 mode = "normal_seq", custom = "", queue_dir) {
+validate_prediction_job <- function(peptide, hla, mismatches, project, cleavage, model,
+                                 mode = "normal_seq", custom = "") {
   peptide <- trimws(peptide); custom <- toupper(trimws(custom)); hla <- trimws(hla)
   if (length(peptide) != 1 || !grepl("^[ACDEFGHIKLMNPQRSTVWYacdefghiklmnpqrstvwy]{8,}$", peptide))
     stop("Enter a peptide of at least 8 standard amino acids")
@@ -159,6 +159,26 @@ write_prediction_job <- function(peptide, hla, mismatches, project, cleavage, mo
     stop("Choose normal, indel, multigap, or an 8–12 amino-acid k-mer")
   if (nzchar(custom) && (!grepl("^[ACDEFGHIKLMNPQRSTVWY]+$", custom) || nchar(custom) < nchar(peptide)))
     stop("The custom protein must contain standard amino acids and be at least as long as the peptide")
+  invisible(TRUE)
+}
+
+write_prediction_job <- function(peptide, hla, mismatches, project, cleavage, model,
+                                   mode = "normal_seq", custom = "", queue_dir, metadata = NULL,
+                                   results_dir = file.path(dirname(queue_dir), "results")) {
+  validate_prediction_job(peptide, hla, mismatches, project, cleavage, model, mode, custom)
+  peptide <- trimws(peptide); custom <- toupper(trimws(custom)); hla <- trimws(hla)
+  if (!is.null(metadata)) {
+    folder <- file.path(results_dir, project)
+    if (dir.exists(folder)) stop("This job identifier already exists; please submit again")
+    dir.create(folder, recursive = TRUE)
+    metadata$job_id <- project
+    metadata$submitted_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%OSZ", tz = "UTC")
+    metadata$parameters <- list(peptide = peptide, hla = hla, mismatches = mismatches,
+      cleavage = cleavage, model = model, mode = mode, custom = custom)
+    jsonlite::write_json(metadata, file.path(folder, "manifest.json"), auto_unbox = TRUE, pretty = TRUE)
+    jsonlite::write_json(list(job_id = project, status = "queued", submitted_at = metadata$submitted_at),
+      file.path(folder, "job.json"), auto_unbox = TRUE, pretty = TRUE)
+  }
   dir.create(queue_dir, recursive = TRUE, showWarnings = FALSE)
   fields <- c(peptide, hla, mismatches, project, cleavage, model, mode)
   if (nzchar(custom)) fields <- c(fields, custom)

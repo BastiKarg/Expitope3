@@ -1,0 +1,13 @@
+# Python 3.10; historical TCRdock CPU restoration environment.
+# Separate from the main Expitope worker and the GPU embedding environment.
+numpy==1.23.5
+scipy==1.10.1
+pandas==1.5.3
+biopython==1.79
+matplotlib==3.7.5
+jax==0.4.23
+jaxlib==0.4.23
+dm-haiku==0.0.10
+tensorflow-cpu==2.12.1
+ml-collections==0.1.1
+dm-tree==0.1.8

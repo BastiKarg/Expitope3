@@ -2,7 +2,7 @@
 if (dir.exists(".r-library")) .libPaths(c(normalizePath(".r-library"), .libPaths()))
 source("R/runtime.R", local = TRUE)
 config <- expitope_config()
-packages <- c("shiny", "ggplot2", "plotly", "ggbeeswarm", "data.table", "tidyr",
+packages <- c("jsonlite", "writexl", "shiny", "ggplot2", "plotly", "ggbeeswarm", "data.table", "tidyr",
               "magrittr", "dplyr", "stringr", "zip", "shinyBS", "Hmisc", "gdata",
               "shinyWidgets", "colourpicker", "htmlwidgets", "shinyjs",
               "shinycssloaders", "DT", "NGLVieweR", "Biostrings", "Rpdb", "ggpubr")
@@ -33,9 +33,11 @@ for (folder in c(config$queue_dir, config$results_dir, "recent_finish"))
 for (folder in c("todo", "todo_mutate", "todo_alascan", "todo_mutate_rosetta", "upload"))
   dir.create(file.path(config$structure_dir, folder), recursive = TRUE, showWarnings = FALSE)
 source("R/legacy_helpers.R", local = TRUE)
+source("R/ux.R", local = TRUE)
 source("R/session.R", local = TRUE)
 source("R/expression.R", local = TRUE)
 source("R/distribution.R", local = TRUE)
+source("R/plot_data.R", local = TRUE)
 source("R/ui.R", local = TRUE)
 source("R/server.R", local = TRUE)
 required_data <- c("tcga_gtex_tissues.tsv", "tcga_abbreviations")

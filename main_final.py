@@ -1,6 +1,7 @@
 """Expitope3 file-queue worker and prediction pipelines."""
 
 import pandas
+from job_status import track_job
 
 import numpy as np
 
@@ -93,9 +94,11 @@ def run_waiting_loaded_multicore(job_path=None, once=False):
     pepsickle_filese = ['database5/pepsickle_default.tsv', 'database5/pepsickle_gbm_C.tsv',
                         'database5/pepsickle_gbm_I.tsv', 'database5/pepsickle_nn_C.tsv',
                         'database5/pepsickle_nn_I.tsv', ]
-    for index in (3, 4):
-        if not os.path.isfile(pepsickle_filese[index]) or os.path.getsize(pepsickle_filese[index]) == 0:
-            print(f"Pepsickle model {index + 1} unavailable; using default (authorized fallback)")
+    # Temporary compatibility mode until matching variant tables are supplied.
+    default_only = os.environ.get("EXPITOPE_PEPSICKLE_DEFAULT_ONLY", "1") == "1"
+    for index in range(1, 5):
+        if default_only or not os.path.isfile(pepsickle_filese[index]) or os.path.getsize(pepsickle_filese[index]) == 0:
+            print(f"Pepsickle model {index + 1} uses default cleavage table (temporary fallback)")
             pepsickle_filese[index] = pepsickle_filese[0]
     loaded_pepsickle = {}
     def get_pepsickle(index):
@@ -144,70 +147,75 @@ def run_waiting_loaded_multicore(job_path=None, once=False):
             time.sleep(1)
         else:
             job_todo = job_path or max(list_full_paths(file_path), key=os.path.getctime)
-            job = list(pandas.read_csv(job_todo, sep=' ').columns)
-            if (len(job) == 7):
-                epi, hla, mismatches, outdir, pep_modle, mlp_num, kmer = job
-                HLA_allel = hla
-                mismatches = int(mismatches)
-                mlp_num = int(float(mlp_num))
+            with track_job(job_todo, raise_errors=once) as job:
+                if (len(job) == 7):
+                    epi, hla, mismatches, outdir, pep_modle, mlp_num, kmer = job
+                    HLA_allel = hla
+                    mismatches = int(mismatches)
+                    mlp_num = int(float(mlp_num))
 
-                pep_modle = int(float(pep_modle))
-                k = mismatches
-                pep_model = get_pepsickle(pep_modle - 1)
-                outdir = "./results/" + outdir
-                if kmer == "indel":
-                    indel_bool = "indel"
-                    kmer = "normal_seq"
-                elif kmer == "multigap":
-                    indel_bool = "multigap"
-                    kmer = "normal_seq"
-                else:
+                    pep_modle = int(float(pep_modle))
+                    if default_only:
+                        print(f"Requested cleavage model {pep_modle}; using default model 1 (temporary compatibility mode)")
+                        pep_modle = 1
+                    k = mismatches
+                    pep_model = get_pepsickle(pep_modle - 1)
+                    outdir = "./results/" + outdir
+                    if kmer == "indel":
+                        indel_bool = "indel"
+                        kmer = "normal_seq"
+                    elif kmer == "multigap":
+                        indel_bool = "multigap"
+                        kmer = "normal_seq"
+                    else:
+                        indel_bool = False
+                    if not os.path.exists(outdir):
+                        os.makedirs(outdir)
+                    if kmer == "normal_seq":
+                        run_new_app_v3_loaded_multicore(epi, mismatches, id, outdir, [hla], get_pepsickle(pep_modle - 1), predictor,
+                                              model, tokenizer, mlp_models_loaded[mlp_num - 1], proteins)
+                    else:
+                        run_new_app_v3_loaded_multicore_kmer(epi, mismatches, id, outdir, [hla], get_pepsickle(pep_modle - 1), predictor,
+                                              model, tokenizer, mlp_models_loaded[mlp_num - 1], proteins, int(kmer))
+                    if once:
+                        return
+
+                elif (len(job) == 8):
                     indel_bool = False
-                if not os.path.exists(outdir):
-                    os.makedirs(outdir)
-                if kmer == "normal_seq":
-                    run_new_app_v3_loaded_multicore(epi, mismatches, id, outdir, [hla], get_pepsickle(pep_modle - 1), predictor,
-                                          model, tokenizer, mlp_models_loaded[mlp_num - 1], proteins)
-                else:
-                    run_new_app_v3_loaded_multicore_kmer(epi, mismatches, id, outdir, [hla], get_pepsickle(pep_modle - 1), predictor,
-                                          model, tokenizer, mlp_models_loaded[mlp_num - 1], proteins, int(kmer))
-                os.replace(job_todo, "./recent_finish/last_finish")
-                if once:
-                    return
+                    epi, hla, mismatches, outdir, pep_modle, mlp_num, kmer, custom_seq = job # custom_seq, kmer
+                    HLA_allel = hla
+                    mismatches = int(mismatches)
+                    mlp_num = int(float(mlp_num))
 
-            elif (len(job) == 8):
-                epi, hla, mismatches, outdir, pep_modle, mlp_num, kmer, custom_seq = job # custom_seq, kmer
-                HLA_allel = hla
-                mismatches = int(mismatches)
-                mlp_num = int(float(mlp_num))
+                    pep_modle = int(float(pep_modle))
+                    if default_only:
+                        print(f"Requested cleavage model {pep_modle}; using default model 1 (temporary compatibility mode)")
+                        pep_modle = 1
+                    k = mismatches
+                    outdir = "./results/" + outdir
 
-                pep_modle = int(float(pep_modle))
-                k = mismatches
-                outdir = "./results/" + outdir
+                    if kmer == "indel":
+                        indel_bool = "indel"
+                        kmer = "normal_seq"
+                    elif kmer == "multigap":
+                        indel_bool = "multigap"
+                        kmer = "normal_seq"
 
-                if kmer == "indel":
-                    indel_bool = "indel"
-                    kmer = "normal_seq"
-                elif kmer == "multigap":
-                    indel_bool = "multigap"
-                    kmer = "normal_seq"
-
-                custom_seq = custom_seq.upper()
-                if not os.path.exists(outdir):
-                    os.makedirs(outdir)
-                if kmer == "normal_seq":
-                    run_mut_loaded(epi, custom_seq, id, outdir, [hla], pep_modle, predictor, model, tokenizer,
-                                   mlp_models_loaded[mlp_num - 1])
-                else:
-                    for seq in MHCflurry.get_all_kmers(epi, int(kmer)):
-                        print(seq)
-                        run_mut_loaded(seq, custom_seq, id, outdir, [hla], pep_modle, predictor, model, tokenizer,
+                    custom_seq = custom_seq.upper()
+                    if not os.path.exists(outdir):
+                        os.makedirs(outdir)
+                    if kmer == "normal_seq":
+                        run_mut_loaded(epi, custom_seq, id, outdir, [hla], pep_modle, predictor, model, tokenizer,
                                        mlp_models_loaded[mlp_num - 1])
-                os.replace(job_todo, "./recent_finish/last_finish")
-                if once:
-                    return
-            else:
-                raise ValueError(f"Expected 7 or 8 job fields in {job_todo}; found {len(job)}")
+                    else:
+                        for seq in MHCflurry.get_all_kmers(epi, int(kmer)):
+                            print(seq)
+                            run_mut_loaded(seq, custom_seq, id, outdir, [hla], pep_modle, predictor, model, tokenizer,
+                                           mlp_models_loaded[mlp_num - 1])
+                    if once:
+                        return
+                else:
+                    raise ValueError(f"Expected 7 or 8 job fields in {job_todo}; found {len(job)}")
 
 def run_new_app_v3_loaded_multicore(epi_x, k_x, id, output_dir_x, HLA_allele, pep_model_x, predictor_x, model, tokenizer, mlp_model, proteins):
 

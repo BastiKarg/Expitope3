@@ -1,4 +1,35 @@
 server <- function(input, output, session) {
+    read_result <- result_table_reader()
+    widgets <- new.env(parent = emptyenv())
+    render_saved <- function(id, expression) {
+        code <- substitute(expression)
+        scope <- parent.frame()
+        renderPlotly({
+            if (exists(id, widgets, inherits = FALSE)) rm(list = id, envir = widgets)
+            value <- eval(code, new.env(parent = scope))
+            widgets[[id]] <- list(widget = value, project = isolate(input$file_selection_server),
+                                 inputs = isolate(reactiveValuesToList(input)))
+            value
+        })
+    }
+    output$download_figures <- downloadHandler(filename = function() "Expitope3-figures.zip", content = function(file) {
+        folder <- tempfile("figures-")
+        dir.create(folder)
+        on.exit(unlink(folder, recursive = TRUE))
+        for (id in ls(widgets)) {
+            record <- widgets[[id]]
+            if (!identical(record$project, input$file_selection_server)) next
+            htmlwidgets::saveWidget(record$widget, file.path(folder, paste0(id, ".html")), selfcontained = FALSE)
+            jsonlite::write_json(record$inputs, file.path(folder, paste0(id, "-settings.json")), auto_unbox = TRUE, pretty = TRUE)
+        }
+        shiny::validate(need(length(list.files(folder)) > 0, "Wait for a plot to finish loading before exporting."))
+        file.copy(file.path(config$root, "docs", "SCORE_GUIDE.md"), folder)
+        zip::zipr(file, files = list.files(folder), root = folder)
+    })
+    preferred <- function(files, pattern) {
+        hits <- grep(pattern, files, value = TRUE, ignore.case = TRUE)
+        if (length(hits)) hits[1] else if (length(files)) files[1] else character()
+    }
     updateSelectizeInput(session, "hla2", choices = HLAset$HLA, server = TRUE)
     addTooltip(session, id = "input1", title = "Enter an epitope sequence (8-12aa)\nIf lower and uppercase is used, uppercase aa are fixed positions",
         placement = "right", trigger = "hover")
@@ -8,7 +39,7 @@ server <- function(input, output, session) {
         placement = "right", trigger = "hover")
     observeEvent(input$run_button, submit_prediction(""))
     observe({
-        if (input$toggle == TRUE) {
+        if (isTRUE(input$toggle)) {
             shinyjs::show(id = "Color-1")
             shinyjs::show(id = "Color-2")
             shinyjs::show(id = "Color-3")
@@ -29,12 +60,6 @@ server <- function(input, output, session) {
         directory <- file.path(directory, input$file_selection)
         updateSelectInput(session, "subdir_selection", choices = list.files(directory, full.names = FALSE))
     })
-    observeEvent(input$file_selection_server, {
-        directory <- file.path(directory, input$file_selection_server)
-        updateSelectInput(session, "subdir_selection_server", choices = list.files(directory, full.names = FALSE,
-            pattern = "_EX_"), selected = grep(pattern = "PAX", x = list.files(directory, full.names = FALSE,
-            pattern = "_EX_"), value = T)[1])
-    })
     output$running_directory_list <- renderText({
         files <- files_reactive_running()
         if (files == "") {
@@ -48,14 +73,14 @@ server <- function(input, output, session) {
         list.files(directory)
     }, valueFunc = function() {
         files <- list.files(directory)
-        updateSelectInput(session, "file_selection", choices = files)
+        updateSelectInput(session, "file_selection", choices = files, selected = isolate(input$file_selection))
         files
     })
     files_reactive_server <- reactivePoll(intervalMillis = 1000, session = session, checkFunc = function() {
         list.files(directory)
     }, valueFunc = function() {
         files <- list.files(directory)
-        updateSelectInput(session, "file_selection_server", choices = files)
+        updateSelectInput(session, "file_selection_server", choices = files, selected = isolate(input$file_selection_server))
         files
     })
     files_reactive_running <- reactivePoll(1000, session,
@@ -325,27 +350,22 @@ server <- function(input, output, session) {
         list.files(directory)
     }, valueFunc = function() {
         files <- list.files(directory)
-        updateSelectInput(session, "file_selection_server", choices = files)
+        updateSelectInput(session, "file_selection_server", choices = files, selected = isolate(input$file_selection_server))
         files
     })
-    updateSelectInput(session, "file_selection_server", choices = list.dirs(directory, recursive = FALSE))
+    updateSelectInput(session, "file_selection_server", choices = basename(list.dirs(directory, recursive = FALSE)))
     observeEvent(input$file_selection_server, {
-        directory <- file.path(directory, input$file_selection_server)
-        updateSelectInput(session, "subdir_selection_server", choices = list.files(directory, full.names = FALSE,
-            pattern = "_EX_"), selected = grep(pattern = "PAX", x = list.files(directory, full.names = FALSE,
-            pattern = "_EX_"), value = T)[1])
-        updateSelectInput(session, "subdir_selection_server_de1", choices = list.files(directory, full.names = FALSE,
-            pattern = "_EX_"), selected = grep(pattern = "gtex_v8", x = list.files(directory, full.names = FALSE,
-            pattern = "_EX_"), value = T)[1])
-        updateSelectInput(session, "subdir_selection_server_de2", choices = list.files(directory, full.names = FALSE,
-            pattern = "_EX_"), selected = grep(pattern = "TCGA_q05", x = list.files(directory, full.names = FALSE,
-            pattern = "_EX_"), value = T)[1])
-        updateSelectInput(session, "icr_select_server", choices = list.files(directory, full.names = FALSE,
-            pattern = "_ICR_"), selected = grep(pattern = "PAX", x = list.files(directory, full.names = FALSE,
-            pattern = "_ICR_"), value = T)[1])
-        updateSelectInput(session, "mlp_select_server", choices = list.files(directory, full.names = FALSE,
-            pattern = "_EX_|epitope_search_scores_mlp"), selected = list.files(directory, full.names = FALSE,
-            pattern = "epitope_search_scores_mlp")[1])
+        folder <- file.path(directory, input$file_selection_server)
+        files <- list.files(folder)
+        expressions <- grep("_EX_.*[.]tsv$", files, value = TRUE)
+        for (id in c("subdir_selection_server", "subdir_selection_server_de1", "subdir_selection_server_de2")) {
+            pattern <- switch(id, subdir_selection_server = "PAX", subdir_selection_server_de1 = "gtex_v8_meanPerTissue", "TCGA_q05")
+            updateSelectInput(session, id, choices = expressions, selected = preferred(expressions, pattern))
+        }
+        scores <- grep("_EX_|epitope_search_scores_mlp", files, value = TRUE)
+        updateSelectInput(session, "mlp_select_server", choices = scores, selected = preferred(scores, "epitope_search_scores_mlp"))
+        icr <- grep("_(ICR|LOG)_", files, value = TRUE)
+        updateSelectInput(session, "icr_select_server", choices = icr, selected = preferred(icr, "ICR.*PAX"))
     })
     observeEvent(input$subdir_selection_server_de1, {
         req(input$subdir_selection_server_de1)
@@ -383,34 +403,40 @@ server <- function(input, output, session) {
     })
     data_expression <- reactive({
         req(input$file_selection_server, input$subdir_selection_server)
-        df <- as.data.frame(read.csv(paste0(directory, "/", input$file_selection_server, "/", input$subdir_selection_server),
-            sep = "\t"))
+        df <- read_result(file.path(directory, input$file_selection_server, input$subdir_selection_server))
     })
-    reference_tissue <- reactive({
+    reference_source <- reactive({
         req(input$subdir_selection_server, input$tissue_select_server)
-        name <- sub("\\.tsv$", "", strsplit(input$subdir_selection_server, "_EX_", fixed = TRUE)[[1]][2])
-        path <- file.path(config$data_dir, "Datenbanken_Ordner_shiny", paste0(name, ".tsv"))
-        validate(need(file.exists(path), "The matching reference expression database is missing"))
-        headers <- names(data.table::fread(path, nrows = 0))
-        column <- match(input$tissue_select_server, make.names(headers, unique = TRUE))
-        validate(need(!is.na(column) && column > 1, "Tissue not found in the reference database"))
-        data.table::fread(path, select = c(1L, column), data.table = FALSE)
+        name <- sub("[.]tsv$", "", strsplit(input$subdir_selection_server, "_EX_", fixed = TRUE)[[1]][2])
+        tryCatch(resolve_reference(file.path(config$data_dir, "Datenbanken_Ordner_shiny"), name, input$tissue_select_server),
+                 error = function(e) shiny::validate(need(FALSE, conditionMessage(e))))
     })
-    output$distPlot_server_new <- renderPlotly({
+    output$reference_note <- renderText(reference_source()$note)
+    reference_tissue <- reactive({
+        ref <- reference_source()
+        data.table::fread(ref$path, select = c(1L, ref$column), data.table = FALSE)
+    })
+    output$distPlot_server_new <- render_saved("distPlot_server_new", {
         req(input$tissue_select_server)
         distribution_plot(expression_distribution(reference_tissue(), data_expression(), input$tissue_select_server))
     })
     bee_selection <- link_plot_selection("bee_source", session)
     volcano_selection <- link_plot_selection("vulcano_source", session)
-    output$beeswarm_plot_gg_server <- renderPlotly({
-        validate(need(length(input$tissue_select_plot_server) > 0, "Please select at least one tissue."))
+    selection_controls("bee", bee_selection, "beeswarm_plot_gg_server", input, output, session)
+    selection_controls("volcano", volcano_selection, "vulcano_plot_gg_server", input, output, session)
+    observeEvent(input$tissue_select_plot_server, {
+        if (!length(input$tissue_select_plot_server)) bee_selection$rows(data.frame())
+    }, ignoreNULL = FALSE)
+    output$beeswarm_plot_gg_server <- render_saved("beeswarm_plot_gg_server", {
+        shiny::validate(need(length(input$tissue_select_plot_server) > 0, "Please select at least one tissue."))
         req(input$subdir_selection_server)
         if (length(input$tissue_select_plot_server) != 0) {
             df2 <- data_expression()
-            validate(need(dim(df2)[1] > 0, "Expression file seems to be empty! Try another file. "))
+            shiny::validate(need(dim(df2)[1] > 0, "Expression file seems to be empty! Try another file. "))
             data_gather2 <- beeswarm_data(df2, input$tissue_select_plot_server, my_range_server())
             bee_selection$rows(setNames(data_gather2[, c("epitope", "distance", "bind", "gene_id", "tissue", "expression")],
                 c("Epitope", "Mismatch", "Bind", "Gene", "Tissue", "Expression")))
+            shiny::validate(need(nrow(data_gather2) > 0, "No points match these tissues and expression range. Widen the range or choose another tissue."))
             key <- as.character(seq_len(nrow(data_gather2)))
             p <- ggplot(data_gather2, aes(x = tissue, y = expression, color = tissue, shape = bind, infotext = info,
                 key = key)) + geom_beeswarm(cex = 1.2) + theme(axis.text.x = element_text(angle = 60,
@@ -426,160 +452,84 @@ server <- function(input, output, session) {
             scrollX = TRUE, searching = TRUE, ordering = TRUE, dom = "Bfrtip", buttons = c("copy", "csv",
                 "excel", "pdf")))
     })
-    output$vulcano_plot_gg_server <- renderPlotly({
-        req(input$tissue_select_df1_server, input$tissue_select_df2_server)
-        cols_interest <- c(1, 2, 4, 28)
-        df_de1 <- read.csv(paste0(directory, "/", input$file_selection_server, "/", input$subdir_selection_server_de1),
-            sep = "\t")
-        de1 <- as.data.frame(cbind(df_de1[, cols_interest], df_de1[, input$tissue_select_df1_server]))
-        colnames(de1) <- c("epitope", "distance", "bind", "gene_id", input$tissue_select_df1_server)
-        de1 <- unique(de1)
-        df_de2 <- read.csv(paste0(directory, "/", input$file_selection_server, "/", input$subdir_selection_server_de2),
-            sep = "\t")
-        de2 <- as.data.frame(cbind(df_de2[, cols_interest], df_de2[, input$tissue_select_df2_server]))
-        colnames(de2) <- c("epitope", "distance", "bind", "gene_id", input$tissue_select_df2_server)
-        de2 <- unique(de2)
-        de_data <- full_join(de1, de2)
-        de_data[is.na(de_data)] <- 0
-        de_matrix <- as.matrix.data.frame(de_data[, 5:dim(de_data)[2]])
-        de_matrix <- matrix(c(trunc(as.numeric(de_matrix)), round(as.numeric(de_matrix)), ceiling(as.numeric(de_matrix))),
-            ncol = ncol(de_matrix) * 3)
-        colnames(de_matrix) <- as.vector(outer(colnames(de_data[5:dim(de_data)[2]]), c("_low", "_mid",
-            "_high"), paste0, sep = ""))
-        rownames(de_matrix) <- de_data$gene_id
-        ttestRat <- function(df, grp1, grp2) {
-            x = df[grp1]
-            y = df[grp2]
-            x = as.numeric(x)
-            y = as.numeric(y)
-            results = t.test(x, y)
-            results$p.value
-        }
-        pvalue = apply(de_matrix, 1, ttestRat, grp1 = c(1, 3, 5), grp2 = c(2, 4, 6))
-        rat = log2(de_matrix)
-        control = apply(rat[, c(1, 3, 5)], 1, mean)
-        test = apply(rat[, c(2, 4, 6)], 1, mean)
-        foldchange <- control - test
-        results = cbind(de_data[, 5:dim(de_data)[2]], foldchange, pvalue)
-        results = as.data.frame(results)
-        results$gene_id <- de_data$gene_id
-        results$epitope <- de_data$epitope
-        results$distance <- de_data$distance
-        results$bind <- de_data$bind
-        results$info <- paste0(results$epitope, "\ndistance", results$distance, "\nbind: ", results$bind,
-            "\n", results$gene_id, "\n", input$tissue_select_df1_server, ": ", results[, input$tissue_select_df1_server],
-            "\n", input$tissue_select_df2_server, ": ", results[, input$tissue_select_df2_server], "\n",
-            results$bind_prediction)
-        volcano_selection$rows(data.frame(Epitope = results$epitope, Mismatch = results$distance,
-            Bind = results$bind, Pvalue = results$pvalue, Gene = results$gene_id,
-            Tissue1 = paste(input$tissue_select_df1_server, results[[input$tissue_select_df1_server]], sep = ": "),
-            Tissue2 = paste(input$tissue_select_df2_server, results[[input$tissue_select_df2_server]], sep = ": ")))
+    output$vulcano_plot_gg_server <- render_saved("vulcano_plot_gg_server", {
+        req(input$file_selection_server, input$subdir_selection_server_de1, input$subdir_selection_server_de2,
+            input$tissue_select_df1_server, input$tissue_select_df2_server)
+        first <- read_result(file.path(directory, input$file_selection_server, input$subdir_selection_server_de1))
+        second <- read_result(file.path(directory, input$file_selection_server, input$subdir_selection_server_de2))
+        results <- tissue_comparison(first, second, input$tissue_select_df1_server, input$tissue_select_df2_server)
+        volcano_selection$rows(results)
+        shiny::validate(need(nrow(results) > 0, "No shared peptide/gene rows with valid expression in both tissues."))
         results$key <- as.character(seq_len(nrow(results)))
-        p <- ggplot(data = results, aes(x = foldchange, y = -1 * log10(pvalue), color = bind, infotext = info,
-            key = key)) + geom_point(size = 2) + ggtitle(paste0("Differential Expression of ", input$tissue_select_df1_server,
-            " vs ", input$tissue_select_df2_server)) + ylab("-log10(p-value)") + xlab("log2 fold change")
-        p_vul <- ggplotly(p, tooltip = "infotext", source = "vulcano_source")
-        ggp700(p_vul, "info") %>% layout(dragmode = "lasso") %>% event_register("plotly_click") %>% event_register("plotly_selected") %>% event_register("plotly_deselect") %>% onRender(js)
+        results$info <- paste(results$Epitope, results$Gene, input$tissue_select_df1_server, results$Expression1,
+                              input$tissue_select_df2_server, results$Expression2, sep = "<br>")
+        p <- ggplot(results, aes(Log2Ratio, MeanLog2Expression, color = Bind, key = key, text = info)) +
+            geom_point() + labs(title = "Descriptive tissue comparison (not a significance test)",
+              x = "log2((tissue 1 + 1) / (tissue 2 + 1))", y = "Mean log2(expression + 1)")
+        ggplotly(p, tooltip = "text", source = "vulcano_source", height = 700) %>%
+            layout(dragmode = "lasso") %>% event_register("plotly_click") %>%
+            event_register("plotly_selected") %>% event_register("plotly_deselect")
     })
     output$selected_data_table_vulcano <- DT::renderDataTable({
         DT::datatable(volcano_selection$table(), extensions = "Buttons", options = list(paging = TRUE,
             pageLength = 25, scrollX = TRUE, searching = TRUE, ordering = TRUE, dom = "Bfrtip", buttons = c("copy",
                 "csv", "excel", "pdf")))
     })
-    selected <- reactive({
-        event_data("plotly_selected", source = "master")
-    })
-    output$blosum_server_plot2 <- renderPlotly({
-        req(input$file_selection_server, input$mlp_select_server)
-        req(results_blos())
-        blosum_epitope <- input$blosum_epitope
-        if (blosum_epitope == "") {
-            blosum_epitope <- strsplit(input$mlp_select_server, "_")[[1]][1]
-        }
+    blosum_selection <- link_plot_selection("master", session)
+    output$blosum_server_plot2 <- render_saved("blosum_server_plot2", {
+        req(results_blos(), input$x_axis, input$blosum_scale)
         results <- results_blos()$data
-        size_epitopes <- as.character(dim(results)[1])
+        blosum_selection$rows(results)
+        results$key <- as.character(seq_len(nrow(results)))
         x_axis <- input$x_axis
-        if (input$blosum_scale == "no scale") {
-            p <- ggplot(results, aes(x = .data[[x_axis]], y = BLOSUM, color = Binding, infotext = info)) +
-                geom_point() + ggtitle(paste0("BLOSUM", input$blosum_radio, " score of ", size_epitopes,
-                " epitopes to the search epitope ", blosum_epitope, " versus ", x_axis)) + ylab(paste0("BLOSUM",
-                input$blosum_radio)) + xlab(x_axis) + theme_bw()
-            print(selected()$y)
-            obj <- tryCatch(results[which(results$BLOSUM %in% selected()$y & round(results[[input$x_axis]],
-                8) %in% round(as.numeric(selected()$x), 8), ), ], error = function(e) {
-                NULL
-            })
-            if (nrow(obj) != 0) {
-                p <- p + geom_point(data = obj, color = "yellow", size = 4)
-            }
-            ggp700_source(p, "info", "master") %>% onRender(js)
-        }
-        else {
-            p <- ggplot(results, aes(x = log(.data[[x_axis]]), y = BLOSUM, color = Binding, infotext = info)) +
-                geom_point() + ggtitle(paste0("BLOSUM", input$blosum_radio, " score of ", size_epitopes,
-                " epitopes to the search epitope ", blosum_epitope, " versus ", x_axis)) + ylab(paste0("BLOSUM",
-                input$blosum_radio)) + xlab(paste0("log2( ", x_axis, " )")) + theme_bw()
-            obj <- tryCatch(results[which(results$BLOSUM %in% selected()$y & round(results[[input$x_axis]],
-                8) %in% round(as.numeric(selected()$x), 8), ), ], error = function(e) {
-                NULL
-            })
-            print(dim(obj))
-            if (nrow(obj) != 0) {
-                p <- p + geom_point(data = obj, color = "yellow", size = 4)
-            }
-            ggp700_source(p, "info", "master") %>% onRender(js)
-        }
+        results$plot_x <- if (input$blosum_scale == "log2") log2(results[[x_axis]] + 1) else results[[x_axis]]
+        p <- ggplot(results, aes(x = plot_x, y = BLOSUM, color = Binding, text = info, key = key)) +
+            geom_point() + labs(title = paste0("BLOSUM", input$blosum_radio, " score of ", nrow(results),
+                " epitopes to the search epitope ", results_blos()$query, " versus ", x_axis),
+                y = paste0("BLOSUM", input$blosum_radio),
+                x = if (input$blosum_scale == "log2") paste0("log2(", x_axis, " + 1)") else x_axis) + theme_bw()
+        ggplotly(p, tooltip = "text", source = "master", height = 700) %>%
+            layout(dragmode = "lasso") %>% event_register("plotly_click") %>%
+            event_register("plotly_selected") %>% event_register("plotly_deselect") %>% onRender(js)
     })
     results_blos <- reactive({
         req(input$file_selection_server, input$mlp_select_server)
-        df2 <- as.data.frame(read.csv(paste0(directory, "/", input$file_selection_server, "/", input$mlp_select_server),
-            sep = "\t"))
+        df2 <- read_result(file.path(directory, input$file_selection_server, input$mlp_select_server))
         cols_interest <- c(1, 2, 4, 12, 20, 21)
-        print("vor dem if")
-        print(grepl(x = input$mlp_select_server, pattern = "_EX_"))
         if (grepl(x = input$mlp_select_server, pattern = "_EX_")) {
             cols_interest <- c(1, 2, 4, 12, 20, 21, 29:dim(df2)[2])
         }
-        print("Nach dem IF")
         blosum_df <- unique(df2[, cols_interest])
         colnames(blosum_df)[1:6] <- c("Epitope", "Mismatch", "Binding", "Affinity", "Processing_score_flanks",
             "Presentation_score_flanks")
-        updateSelectInput(session, "x_axis", choices = colnames(blosum_df)[4:length(blosum_df)], selected = "Presentation_score_flanks")
+        updateSelectInput(session, "x_axis", choices = colnames(blosum_df)[4:length(blosum_df)], selected = if (isolate(input$x_axis) %in% colnames(blosum_df)) isolate(input$x_axis) else "Presentation_score_flanks")
         BLOSUM <- as.matrix(fread(paste0("blosum/BLOSUM", input$blosum_radio, ".tsv"), header = T), rownames = 1)
         blosum_epitope <- input$blosum_epitope
-        if (blosum_epitope == "") {
-            blosum_epitope <- strsplit(input$mlp_select_server, "_")[[1]][1]
+        if (is.null(blosum_epitope) || !nzchar(blosum_epitope)) {
+            candidate <- strsplit(input$mlp_select_server, "_", fixed = TRUE)[[1]][1]
+            blosum_epitope <- if (grepl("^[ACDEFGHIKLMNPQRSTVWY]+$", candidate)) candidate else blosum_df$Epitope[1]
         }
-        blosum_df$BLOSUM <- unlist(lapply(blosum_df$Epitope, function(x) pwalign::pairwiseAlignment(blosum_epitope,
-            x, substitutionMatrix = BLOSUM, gapOpening = -2, gapExtension = -8, scoreOnly = TRUE)))
+        blosum_epitope <- toupper(blosum_epitope)
+        shiny::validate(need(length(blosum_epitope) == 1 && grepl("^[ACDEFGHIKLMNPQRSTVWY]+$", blosum_epitope),
+                      "Enter a BLOSUM query containing standard amino acids."))
+        blosum_df$BLOSUM <- peptide_alignment_scores(blosum_epitope, blosum_df$Epitope, BLOSUM)
         results <- blosum_df
         results$info <- paste0(results$Epitope, "\nmismatch ", results$Mismatch, "\nbind: ", results$Binding,
             "\nBLOSUM: ", results$BLOSUM, "\nPresentation_score_flanks: ", results$Presentation_score_flanks)
         results$Binding <- factor(results$Binding, levels = c("strong", "weak", "non"))
         results$tcr_ranking <- 1.1 * ifelse(results$Binding == "strong", yes = 2, no = ifelse((results$Binding ==
-            "weak"), yes = 1.5, no = 1)) + 16 * (results$BLOSUM/max(results$BLOSUM)) + 5 * results$Presentation_score_flanks
-        results$tcr_ranking <- 1.1 * ifelse(results$Binding == "strong", yes = 2, no = ifelse((results$Binding ==
             "weak"), yes = 1.5, no = 1)) + 3 * (results$BLOSUM/max(results$BLOSUM)) + 2 * results$Presentation_score_flanks
-        list(data = results)
+        list(data = results, query = blosum_epitope)
     })
     output$download_blos <- downloadHandler(filename = function() {
         file2 <- paste0(gsub(x = input$mlp_select_server, pattern = "epitope_search_scores_mlp.tsv",
             replacement = "blosum"), ".xlsx")
     }, content = function(file) {
-        file2 <- as.data.frame(tryCatch(results_blos()$data[which(results_blos()$data$BLOSUM %in% selected()$y &
-            round(results_blos()$data[[input$x_axis]], 8) %in% round(as.numeric(selected()$x), 8), ),
-            ], error = function(e) {
-            NULL
-        }))
-        print(dim(file2))
-        writexl::write_xlsx(x = file2, file, col_names = T, format_headers = T)
-    }, contentType = "application/zip")
-    output$se <- DT::renderDataTable(tryCatch(results_blos()$data[which(results_blos()$data$BLOSUM %in%
-        selected()$y & round(results_blos()$data[[input$x_axis]], 8) %in% round(as.numeric(selected()$x),
-        8), ), ], error = function(e) {
-        NULL
-    }), filter = "top", extensions = "Buttons", options = list(autoWidth = TRUE, paging = TRUE, pageLength = 15,
-        dom = "Bfrtip", buttons = c("copy", "csv", "excel", "pdf")))
+        writexl::write_xlsx(blosum_selection$table(), file, col_names = TRUE, format_headers = TRUE)
+    }, contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    output$se <- DT::renderDataTable(blosum_selection$table(), filter = "top", extensions = "Buttons",
+        options = list(autoWidth = TRUE, paging = TRUE, pageLength = 15,
+            dom = "Bfrtip", buttons = c("copy", "csv", "excel", "pdf")))
     output$downloadData <- downloadHandler(filename = function() {
         file2 <- paste0(input$subdir_selection, ".xlsx")
     }, content = function(file) {
@@ -595,7 +545,7 @@ server <- function(input, output, session) {
         directory <- file.path(directory, input$file_selection)
         zip_file <- paste0(input$file_selection, ".zip")
         zip(file, files = list.files(directory, full.names = TRUE, recursive = TRUE), mode = "cherry-pick")
-        print("zip ersellt")
+        zip::zip_append(file, files = file.path(config$root, "docs", "SCORE_GUIDE.md"), mode = "cherry-pick")
     }, contentType = "application/zip")
     observeEvent(input$download_button, {
         directory <- file.path(directory, input$file_selection)
@@ -687,7 +637,7 @@ server <- function(input, output, session) {
         cbind(input$min_tpm_server[1], input$min_tpm_server[2])
     })
     output$beeswarm_plot_gg <- renderPlotly({
-        validate(need(length(input$tissue_select_plot) > 0, "Please select at least one tissue."))
+        shiny::validate(need(length(input$tissue_select_plot) > 0, "Please select at least one tissue."))
         req(input$file_ex)
         if (length(input$tissue_select_plot) != 0) {
             df2 <- as.data.frame(read.table(input$file_ex$datapath, header = TRUE, sep = "\t"))
@@ -754,7 +704,7 @@ server <- function(input, output, session) {
             " vs ", input$tissue_select_df2)) + ylab("-log10(p-value)") + xlab("log2 fold change")
         ggplotly(p, tooltip = "infotext", height = 800)
     })
-    output$icr_server_plot <- renderPlotly({
+    output$icr_server_plot <- render_saved("icr_server_plot", {
         req(input$icr_select_server)
         data_icr <- as.data.frame(fread(paste0(directory, "/", input$file_selection_server, "/", input$icr_select_server),
             sep = "\t"))
@@ -763,21 +713,23 @@ server <- function(input, output, session) {
                 replacement = "", x = data_icr$ICR[i]))))
         }
         data_icr$mismatches <- (0:(dim(data_icr)[1] - 1))
-        d <- gather(data = data_icr, tissue, CR, 3:dim(data_icr)[2] - 1)
+        d <- gather(data = data_icr, tissue, CR, 2:(ncol(data_icr) - 1))
         d$info <- paste0("\nICR: ", d$ICR)
         p <- ggplot(d, aes(x = tissue, y = mismatches, infotext = info)) + geom_tile(aes(fill = CR),
-            alpha = 0) + scale_fill_distiller(palette = "YlGnBu", direction = -1) + theme(axis.text.x = element_text(angle = 60,
+            alpha = 1) + scale_fill_distiller(palette = "YlGnBu", direction = -1) + theme(axis.text.x = element_text(angle = 60,
             hjust = 1)) + labs(title = "On Target off Tumour and Cross Reactivity per tissue", x = "tissues",
             y = "mismatches", )
         ggplotly(p, info = "infotext", height = 800)
     })
+    for (plot_id in c("distPlot_server_new", "beeswarm_plot_gg_server", "vulcano_plot_gg_server", "icr_server_plot", "blosum_server_plot2"))
+        outputOptions(output, plot_id, suspendWhenHidden = FALSE)
     updateSelectizeInput(session, "tcga_ensg", choices = ENSGset$ensg, server = TRUE)
-    updateSelectizeInput(session, "tcga_tissues", choices = names(expression_paths), server = TRUE)
+    updateSelectizeInput(session, "tcga_tissues", choices = split(names(expression_paths), ifelse(grepl("^GTEX", names(expression_paths)), "GTEx", "TCGA / other")), server = TRUE)
     session_store <- reactiveValues()
     expression_data <- reactive({
-        validate(need(length(input$tcga_tissues) > 0, "Please select at least one tissue."))
-        req(input$tcga_ensg)
-        validate(need(all(input$tcga_tissues %in% names(expression_paths)), "Choose an available tissue"))
+        shiny::validate(need(length(input$tcga_tissues) > 0, "Please select at least one tissue."))
+        shiny::validate(need(length(input$tcga_ensg) == 1 && nzchar(input$tcga_ensg), "Select a gene to explore its tissue expression."))
+        shiny::validate(need(all(input$tcga_tissues %in% names(expression_paths)), "Choose an available tissue"))
         do.call(rbind, lapply(input$tcga_tissues, function(tissue)
             read_gene_expression(unname(expression_paths[[tissue]]), input$tcga_ensg)))
     })
@@ -788,12 +740,12 @@ server <- function(input, output, session) {
         paste("Expression of", name, paste0("(", input$tcga_ensg, ")"))
     })
     output$tcga_boxplot <- renderPlotly({
-        validate(need(length(input$tcga_tissues) > 0, "Please select at least one tissue."))
+        shiny::validate(need(length(input$tcga_tissues) > 0, "Please select at least one tissue."))
         expression_plot(expression_data(), input$tcga_plot, input$tcga_scale,
                         "decreasing", tissue_groups, gene_title())
     })
     selected_expression_plot <- reactive({
-        validate(need(length(input$tcga_tissues) > 0, "Please select at least one tissue."))
+        shiny::validate(need(length(input$tcga_tissues) > 0, "Please select at least one tissue."))
         expression_plot(expression_data(), input$tcga_plot, input$tcga_scale,
                         input$tcga_order, tissue_groups, gene_title())
     })
@@ -818,7 +770,7 @@ server <- function(input, output, session) {
             data.table::fwrite(do.call(rbind, tables), file, sep = "\t")
         }, contentType = "text/tab-separated-values")
     output$tcga_abb <- DT::renderDataTable({
-        validate(need(file.exists(file.path(config$data_dir, "tcga_abbreviations")), "Missing tcga_abbreviations dataset"))
+        shiny::validate(need(file.exists(file.path(config$data_dir, "tcga_abbreviations")), "Missing tcga_abbreviations dataset"))
         TCGA_abb <- read.csv(file.path(config$data_dir, "tcga_abbreviations"), header = TRUE, sep = "\t")
         DT::datatable(TCGA_abb, extensions = c("ColReorder", "Buttons"), options = list(pageLength = 20,
             columnDefs = list(list(visible = FALSE, targets = c(0)))))
@@ -830,7 +782,7 @@ server <- function(input, output, session) {
         id <- output_id
         path <- file.path(config$structure_dir, score_files[[id]])
         output[[id]] <- DT::renderDT({
-            validate(need(file.exists(path), paste("Missing score file:", basename(path))))
+            shiny::validate(need(file.exists(path), paste("Missing score file:", basename(path))))
             scores <- read_structure_scores(path)
             DT::datatable(scores[nrow(scores):1, , drop = FALSE], rownames = FALSE,
                 filter = "top", extensions = "Buttons", options = list(scrollX = TRUE,
@@ -889,11 +841,11 @@ server <- function(input, output, session) {
     observeEvent(input$pdb_upload, {
         req(input$pdb_upload)
         name <- input$pdb_upload$name
-        validate(need(grepl("^[A-Za-z0-9_.-]+\\.pdb$", name, ignore.case = TRUE), "Use a simple .pdb filename"))
-        validate(need(any(grepl("^(ATOM  |HETATM)", readLines(input$pdb_upload$datapath, warn = FALSE))), "No PDB atom records found"))
+        shiny::validate(need(grepl("^[A-Za-z0-9_.-]+\\.pdb$", name, ignore.case = TRUE), "Use a simple .pdb filename"))
+        shiny::validate(need(any(grepl("^(ATOM  |HETATM)", readLines(input$pdb_upload$datapath, warn = FALSE))), "No PDB atom records found"))
         target <- file.path(config$structure_dir, "upload", name)
-        validate(need(!file.exists(target), "A file with this name already exists; rename your upload"))
-        validate(need(file.copy(input$pdb_upload$datapath, target), "Could not save the upload"))
+        shiny::validate(need(!file.exists(target), "A file with this name already exists; rename your upload"))
+        shiny::validate(need(file.copy(input$pdb_upload$datapath, target), "Could not save the upload"))
         updateSelectInput(session, "pdb_uploaded", choices = c(list.files(paste0(config$structure_dir,
             "/upload"), full.names = FALSE, pattern = "pdb")), selected = list.files(paste0(config$structure_dir,
             "/upload"), full.names = FALSE, pattern = "pdb")[1])
@@ -988,7 +940,7 @@ server <- function(input, output, session) {
     data_tcrinput <- reactive({
         req(input$rows)
         count <- suppressWarnings(as.integer(input$rows))
-        validate(need(length(count) == 1 && !is.na(count) && count >= 1 && count <= 100,
+        shiny::validate(need(length(count) == 1 && !is.na(count) && count >= 1 && count <= 100,
                       "Enter a row count between 1 and 100"))
         do.call(rbind, base::replicate(count, tcr_dock[1, , drop = FALSE], simplify = FALSE))
     })
