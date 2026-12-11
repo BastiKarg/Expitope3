@@ -12,10 +12,32 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 import venv
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def download_part(download, part, pending):
+    for attempt in range(3):
+        try:
+            if download(id=part['drive_id'], output=str(pending), quiet=False,
+                        resume=True, use_cookies=False):
+                return
+            error = 'The download service returned no file.'
+        except Exception as exc:
+            error = str(exc)
+        if attempt < 2:
+            print(f'Download interrupted for {part["name"]}; retrying...', file=sys.stderr)
+            time.sleep(5 * (attempt + 1))
+    raise RuntimeError(
+        f'Could not download {part["name"]}. Verified downloads have been kept.\n'
+        f'Drive may be temporarily limiting downloads; this error alone does not prove a permissions problem.\n'
+        f'Retry later with --group {part["name"].split(".zip.")[0]}.\n'
+        f'Or download https://drive.google.com/file/d/{part["drive_id"]}/view in your browser\n'
+        f'and save the file as {pending.with_suffix("")} (the installer will verify it).\n'
+        f'Download service response: {error}')
 
 
 def sha256(path):
@@ -77,8 +99,8 @@ def main():
             if not python.exists():
                 venv.EnvBuilder(with_pip=True).create(environment)
             subprocess.check_call([str(python), '-m', 'pip', 'install', 'gdown==5.2.0'])
-            subprocess.check_call([str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
-            return
+            # Propagate the child exit status without a misleading second traceback.
+            raise SystemExit(subprocess.call([str(python), str(Path(__file__).resolve()), *sys.argv[1:]]))
     cache = ROOT / '.download-cache'
     cache.mkdir(exist_ok=True)
     for archive in archives:
@@ -95,8 +117,7 @@ def main():
                     if path.exists():
                         path.unlink()  # Invalid completed cache; incomplete downloads use another name.
                     pending = path.with_name(path.name + '.partial')
-                    if not gdown.download(id=part['drive_id'], output=str(pending), quiet=False, resume=True, use_cookies=False):
-                        raise RuntimeError('Download failed; retry later (Drive quota or connection limit)')
+                    download_part(gdown.download, part, pending)
                     if pending.stat().st_size != part['bytes'] or sha256(pending) != part['sha256']:
                         pending.unlink()  # A corrupt completed download cannot be resumed safely.
                         raise ValueError(f'Checksum mismatch: {part["name"]}')
@@ -116,4 +137,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        raise SystemExit(str(error)) from None

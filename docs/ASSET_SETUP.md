@@ -18,6 +18,17 @@ The release is approximately 6.3 GB compressed and 18.4 GB extracted.
 Drive transfer quotas may temporarily interrupt downloads. Rerun the same command
 to resume downloads; verified cache files are reused.
 
+If a later group fails after earlier groups were installed, resume that group
+alone, for example `python scripts/setup_assets.py --group expression-data`.
+This avoids attempting to overwrite the already installed worker/reference data.
+The installer retries failed transfers three times, then reports the chunk name
+and its browser download link. If a browser download succeeds, save it in
+`.download-cache` under the exact chunk name shown in the error (without the
+Drive filename prefix or a `.partial` suffix), then rerun the selected group.
+The normal SHA-256 verification still applies. If Drive refuses downloads in
+the browser too, wait for the restriction to clear; retries cannot remove a
+Drive quota restriction. Do not delete the download cache when retrying.
+
 ## Groups
 
 - `worker-data`: the current FASTA and matching default Pepsickle table in `database5/`.
