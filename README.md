@@ -50,6 +50,11 @@ as part of the source cleanup.
 
 ## Required assets
 
+After cloning, run `python scripts/setup_assets.py` from the repository root to
+download the public data release into the correct subfolders. See
+[data installation](docs/ASSET_SETUP.md) for disk requirements, selective downloads,
+and the separate software/model installation steps.
+
 Run from the repository root. Supply these assets separately, keeping the
 reference-protein order consistent with the precomputed cleavage tables:
 

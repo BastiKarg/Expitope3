@@ -52,3 +52,9 @@ venv/
 
 # Archived queue inputs are local research data
 job_inputs/
+# Private online deployment and release staging
+online_server/
+old_server_logic/
+.online-access/
+.download-cache/
+.venv-assets/
