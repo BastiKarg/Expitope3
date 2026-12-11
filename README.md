@@ -4,16 +4,20 @@ Python research pipeline for searching protein sequences for potential epitope
 cross-reactivity and combining cleavage, MHC presentation, TAP transport,
 ProtT5 embeddings, neural-network classification, and tissue expression scores.
 
-This repository contains the Python backend reachable from `main_final.py`
+This repository contains the Python backend reachable from `main.py`
 and the restored Shiny interface (`app.R`, with modules in `R/`). See
 [setup and launch instructions](docs/RUNNING.md) and
 [restoration status](docs/SHINY_RESTORATION.md). Databases, trained checkpoints,
 generated results and historical source copies are distributed separately.
 
+Updating an existing installation? Follow the
+[path migration instructions](docs/NAMING_MIGRATION.md) before restarting the app
+or worker. Existing data can be renamed in place without downloading it again.
+
 From the repository root, `Rscript scripts/run_shiny.R` launches the interface.
 The Data Visualisation tab includes the restored reference-expression histogram
 and optimized beeswarm. The histogram uses the matching file in
-`Datenbanken_Ordner_shiny/`; it reports joined reference/match rows, so multiple
+`expression_databases/reference/`; it reports joined reference/match rows, so multiple
 epitope matches for a gene can contribute multiple counts. Its 99 bins include
 the maximum expression value and safely handle constant expression. Hover text
 lists up to 54 matching entries per bin. New structure jobs remain unavailable
@@ -21,7 +25,7 @@ pending restoration of the optional Linux TCRdock/Rosetta worker.
 
 ## Pipeline
 
-`main_final.py` runs a persistent file-queue worker. It loads the reference
+`main.py` runs a persistent file-queue worker. It loads the reference
 proteome, cleavage tables, MHCflurry predictor, ProtT5 encoder, and MLP checkpoints
 once, then processes jobs placed in `running/`.
 
@@ -58,25 +62,25 @@ and the separate software/model installation steps.
 Run from the repository root. Supply these assets separately, keeping the
 reference-protein order consistent with the precomputed cleavage tables:
 
-- `database5/Expitope3_final_clean_database_singlev3.fa_new_clean`
-- `database5/pepsickle_default.tsv`
-- Optional matching variants: `database5/pepsickle_gbm_C.tsv`, `pepsickle_gbm_I.tsv`,
+- `database/Expitope3_seq_database.fasta`
+- `database/pepsickle_default.tsv`
+- Optional matching variants: `database/pepsickle_gbm_C.tsv`, `pepsickle_gbm_I.tsv`,
   `pepsickle_nn_C.tsv`, and `pepsickle_nn_I.tsv`
-- `best_models/best_val_f1.2_9547_113.ckpt`
-- `best_models/atlas_best_val_f1.2_08846_47.ckpt`
-- Tissue expression tables in `Datenbanken_Ordner_v5/`
+- `checkpoints/classifier_default.ckpt`
+- `checkpoints/classifier_atlas.ckpt`
+- Tissue expression tables in `expression_databases/pipeline/`
 - MHCflurry presentation models in its configured model cache
 - The Hugging Face model `Rostlab/prot_t5_xl_half_uniref50-enc`
 
-The small tissue-weight lookup `tissue_weights_exp4.unix_lowercase_unique` is
-included. Large datasets and model weights are not uploaded. Their provenance,
-redistribution terms, download locations, and checksums still need a separate
-data release. ProtT5 downloads its weights on first use unless already cached.
+The small tissue-weight lookup `tissue_weights.tsv` is
+included. Runtime datasets and the two used classifier checkpoints are distributed
+through the checksummed Drive release described in [ASSET_SETUP.md](docs/ASSET_SETUP.md).
+ProtT5 downloads its weights on first use unless already cached.
 
 ## Running jobs
 
 ```bash
-python main_final.py
+python main.py
 ```
 
 The worker creates `running/` and `recent_finish/` if needed. In another shell,
@@ -156,8 +160,8 @@ Validate a table against the ordered FASTA before running database-wide jobs:
 
 ```bash
 python scripts/check_cleavage_table.py \
-  database5/Expitope3_final_clean_database_singlev3.fa_new_clean \
-  database5/pepsickle_default.tsv
+  database/Expitope3_seq_database.fasta \
+  database/pepsickle_default.tsv
 ```
 
 This checks complete residue coverage, sequential IDs/positions and probabilities.

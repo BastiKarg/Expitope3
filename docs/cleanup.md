@@ -2,8 +2,8 @@
 
 ## Scope and entry point
 
-The retained root is `main_final.py` → `run_waiting_loaded_multicore()`.
-`main_final_tac.py` was identical to `main_final.py`. The worker loops forever;
+The retained root is `main.py` → `run_waiting_loaded_multicore()`.
+`main_final_tac.py` was identical to `main.py`. The worker loops forever;
 the positional-argument dispatch following that call was unreachable during
 normal execution, and the later benchmark code additionally followed `exit(0)`.
 Those blocks and obsolete entry points were removed.

@@ -14,7 +14,7 @@ cat("PASS duplicate matches, missing reference genes, zero range and Plotly rend
 path <- "results/publication_clinical_trials_test/test_LLGPLLVLQA_EX_PAX_v4.tsv"
 if (file.exists(path)) {
   matches <- read.csv(path, sep = "\t")
-  refpath <- "Datenbanken_Ordner_shiny/PAX_v4.tsv"
+  refpath <- "expression_databases/reference/PAX_v4.tsv"
   headers <- names(data.table::fread(refpath, nrows = 0))
   column <- match(names(matches)[29], make.names(headers, unique = TRUE))
   ref <- data.table::fread(refpath, select = c(1L, column), data.table = FALSE)

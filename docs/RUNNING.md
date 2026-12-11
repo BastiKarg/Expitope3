@@ -6,6 +6,12 @@ prediction, writes `results/<project>/` and updates `recent_finish/last_finish`.
 Rosetta/TCRdock is a separate optional pipeline and is not needed for Expitope
 predictions or viewing existing results.
 
+Current status (2026-12-11): the default-cleavage database search passed an
+end-to-end test on 2026-12-08. The dated environment notes below document earlier
+restoration stages. Their old variant-table mismatch does not apply to the
+current matching default table. The renamed layout is described in
+[NAMING_MIGRATION.md](NAMING_MIGRATION.md).
+
 ## View existing results (Windows)
 
 Install R separately, then run these commands from the repository root:
@@ -77,14 +83,14 @@ Run this in the same WSL account/environment used to install the models.
 `--once` instead processes one queued job and exits. Without either option,
 the worker remains active. A successful job is moved to `recent_finish/last_finish`.
 
-The current FASTA is `database5/Expitope3_final_clean_database_singlev3.fa_new_clean`.
+The current FASTA is `database/Expitope3_seq_database.fasta`.
 Missing/empty NN cleavage variants 4 and 5 explicitly fall back to the default
 table, as requested by the dataset owner. Tables are loaded only when selected.
-The supplied precomputed cleavage tables currently end at protein ID 329469,
-whereas the current FASTA has 315451 entries: database-wide jobs need matching
-tables and matching protein order. An ID count check rejects this known mismatch;
-equal counts alone would not prove correct ordering. Custom-sequence jobs compute
-cleavage directly and do not use these tables.
+Historical alternative cleavage tables end at protein ID 329469 and do not match
+the 315451-entry FASTA. The current default table matches and is used for every
+cleavage choice by default. Keep this compatibility mode enabled until matching
+alternatives are supplied. Equal ID counts alone do not prove correct ordering.
+Custom-sequence jobs compute cleavage directly.
 
 ### Isolated ProtT5 GPU check (2026-11-03)
 
@@ -160,7 +166,8 @@ the earlier CPU result, including the predicted class. The encoder process
 exited after the one-job run. Both environments passed `pip check`; the three
 protocol tests and seven core regressions passed. This is a functional test,
 not scientific validation of predictions or a full database-wide search test.
-The mismatched precomputed cleavage tables still block that latter route.
+The later 2026-12-08 test validated the database-wide route with the matching
+default cleavage table.
 
 ## GitHub distribution
 

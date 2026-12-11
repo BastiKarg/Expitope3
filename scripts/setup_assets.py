@@ -101,8 +101,9 @@ def main():
             subprocess.check_call([str(python), '-m', 'pip', 'install', 'gdown==5.2.0'])
             # Propagate the child exit status without a misleading second traceback.
             raise SystemExit(subprocess.call([str(python), str(Path(__file__).resolve()), *sys.argv[1:]]))
-    cache = ROOT / '.download-cache'
-    cache.mkdir(exist_ok=True)
+    # Keep partially downloaded older releases intact when layouts change.
+    cache = ROOT / '.download-cache' / manifest['version']
+    cache.mkdir(parents=True, exist_ok=True)
     for archive in archives:
         packed = cache / archive['name']
         if not packed.exists() or sha256(packed) != archive['sha256']:

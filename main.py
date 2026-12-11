@@ -10,21 +10,21 @@ import os
 # Must be set before MHCflurry imports TensorFlow.
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
 
-import Epitope
+import epitope
 
-import Search_Uniprot
+import sequence_search
 
-import Get_Expression
+import expression_processing
 
-import MHCflurry
+import mhc_prediction
 
-import TAP_calculation as tab
+import tap_scores as tab
 
-import Run_Pepsickle
+import cleavage_prediction
 
-import Logsums_and_ICR_calculation
+import expression_scores
 
-import Output_File
+import output_files
 
 import embedding
 
@@ -45,7 +45,7 @@ def init_worker(shared_queue):
 def task_process(identifier):
     global queue, fix, epi, k, output_dir, proteins_split, pep_model, HLA_allel, predictor, search_index, indel_bool
     alpha = 0.2
-    es = Search_Uniprot.search_for_potential_Epitopes_new_loaded_multicore_indel(epi, k, output_dir, fix, proteins_split[identifier], search_index[identifier],indel_bool)
+    es = sequence_search.search_for_potential_Epitopes_new_loaded_multicore_indel(epi, k, output_dir, fix, proteins_split[identifier], search_index[identifier],indel_bool)
 
     queue.put(es)
 
@@ -67,17 +67,17 @@ def run_mut_loaded(epi, fullseq, id, output_dir, HLA_allele, pep_model, predicto
     thresh_pcleav=0.5
     pcleav_predictor="normal"
 
-    epitopes = Search_Uniprot.search_in_mut(epi, fullseq)
-    Run_Pepsickle.run_pepsickle_adhoc_modelnumber(epitopes, thresh_pcleav, pep_model)  ## TODO mit Args verknüpfen
+    epitopes = sequence_search.search_in_mut(epi, fullseq)
+    cleavage_prediction.run_pepsickle_adhoc_modelnumber(epitopes, thresh_pcleav, pep_model)  ## TODO mit Args verknüpfen
 
-    MHCflurry.predict_new_loaded(epitopes, HLA_allele,predictor)
+    mhc_prediction.predict_new_loaded(epitopes, HLA_allele,predictor)
     tab.calculate(epitopes, alpha)  # calculates and sets tap_score for epitopes
 
-    Epitope.calculate_q_score_new(epitopes)
+    epitope.calculate_q_score_new(epitopes)
     f_string = ""
     hla_string = '_' + HLA_allele[0].replace('*', '_').replace(':', '_').split('-')[1]
 
-    Get_Expression.write_scores_mut(epitopes, output_dir, epi,hla_string)
+    expression_processing.write_scores_mut(epitopes, output_dir, epi,hla_string)
 
     print("doing some casual embedding")
     embedding.do_embedding_loaded(epitopes, model, tokenizer)
@@ -91,9 +91,9 @@ def run_waiting_loaded_multicore(job_path=None, once=False):
     from Bio import SeqIO
     indel_bool = False
 
-    pepsickle_filese = ['database5/pepsickle_default.tsv', 'database5/pepsickle_gbm_C.tsv',
-                        'database5/pepsickle_gbm_I.tsv', 'database5/pepsickle_nn_C.tsv',
-                        'database5/pepsickle_nn_I.tsv', ]
+    pepsickle_filese = ['database/pepsickle_default.tsv', 'database/pepsickle_gbm_C.tsv',
+                        'database/pepsickle_gbm_I.tsv', 'database/pepsickle_nn_C.tsv',
+                        'database/pepsickle_nn_I.tsv', ]
     # Temporary compatibility mode until matching variant tables are supplied.
     default_only = os.environ.get("EXPITOPE_PEPSICKLE_DEFAULT_ONLY", "1") == "1"
     for index in range(1, 5):
@@ -124,10 +124,10 @@ def run_waiting_loaded_multicore(job_path=None, once=False):
     print("Using {}".format(device))
     print("we are in the function run_waiting_loaded_multicore")
     model, tokenizer = embedding.get_T5_model()
-    proteinDB="database5/Expitope3_final_clean_database_singlev3.fa_new_clean"
+    proteinDB="database/Expitope3_seq_database.fasta"
     proteins = list(SeqIO.parse(open(proteinDB),'fasta'))
 
-    mlp_models_loaded = [mlp_predict.MLP.load_from_checkpoint("./best_models/best_val_f1.2_9547_113.ckpt", weights_only=True), mlp_predict.MLP.load_from_checkpoint("./best_models/atlas_best_val_f1.2_08846_47.ckpt", weights_only=True), mlp_predict.MLP.load_from_checkpoint("./best_models/best_val_f1.2_9547_113.ckpt", weights_only=True)]
+    mlp_models_loaded = [mlp_predict.MLP.load_from_checkpoint("./checkpoints/classifier_default.ckpt", weights_only=True), mlp_predict.MLP.load_from_checkpoint("./checkpoints/classifier_atlas.ckpt", weights_only=True), mlp_predict.MLP.load_from_checkpoint("./checkpoints/classifier_default.ckpt", weights_only=True)]
     mlp_models_loaded[0].eval()
 
     mlp_models_loaded[1].eval()
@@ -208,7 +208,7 @@ def run_waiting_loaded_multicore(job_path=None, once=False):
                         run_mut_loaded(epi, custom_seq, id, outdir, [hla], pep_modle, predictor, model, tokenizer,
                                        mlp_models_loaded[mlp_num - 1])
                     else:
-                        for seq in MHCflurry.get_all_kmers(epi, int(kmer)):
+                        for seq in mhc_prediction.get_all_kmers(epi, int(kmer)):
                             print(seq)
                             run_mut_loaded(seq, custom_seq, id, outdir, [hla], pep_modle, predictor, model, tokenizer,
                                            mlp_models_loaded[mlp_num - 1])
@@ -230,7 +230,7 @@ def run_new_app_v3_loaded_multicore(epi_x, k_x, id, output_dir_x, HLA_allele, pe
     pep_model = pep_model_x
     predictor = predictor_x
 
-    expression_databases = "Datenbanken_Ordner_v5"
+    expression_databases = "expression_databases/pipeline"
 
     threshQ = 0.02
     alpha = 0.2
@@ -258,13 +258,13 @@ def run_new_app_v3_loaded_multicore(epi_x, k_x, id, output_dir_x, HLA_allele, pe
         print(f"[SKIP] Keine Epitope gefunden für {epi} (HLA: ...). Überspringe Eintrag...")
         return
 
-    Run_Pepsickle.run_pepsickle_new_loaded2(epitopes, pep_model, thresh_pcleav=0.5)
+    cleavage_prediction.run_pepsickle_new_loaded2(epitopes, pep_model, thresh_pcleav=0.5)
 
-    MHCflurry.predict_new_loaded_once2(epitopes, HLA_allele, predictor)
+    mhc_prediction.predict_new_loaded_once2(epitopes, HLA_allele, predictor)
 
     tab.calculate(epitopes, alpha)  # calculates and sets tap_score for epitopes
 
-    Epitope.calculate_q_score_new2(epitopes)
+    epitope.calculate_q_score_new2(epitopes)
     f_string = ""
     for f in fix:
         f_string = f_string + "_" + str(f)
@@ -277,19 +277,19 @@ def run_new_app_v3_loaded_multicore(epi_x, k_x, id, output_dir_x, HLA_allele, pe
 
     mlp_predict.mlp_prediction_reloaded(epitopes, output_dir, epi, f_string, hla_string, mlp_model)
 
-    expression_data = Get_Expression.search_expression_databases_new_v5_collapsed(epitopes, expression_databases, output_dir, epi, f_string, hla_string)
+    expression_data = expression_processing.search_expression_databases_new_v5_collapsed(epitopes, expression_databases, output_dir, epi, f_string, hla_string)
 
     print("expression fertig")
 
-    log_sums, tissue_sums = Logsums_and_ICR_calculation.calculate_log_sums_and_icr_v2(expression_data, threshQ, k, output_dir)
-    Output_File.write_Expression_to_file(expression_data, epi=epi + f_string, id2=id, output_dir=output_dir)  ### added + f_string here to print the positions of fixed amino acids. Quick and dirty
-    Output_File.write_LogSums_to_file(log_sums, epi + f_string, id, output_dir)
-    Output_File.write_TissueSums_to_file(tissue_sums, epi + f_string, id, output_dir)
+    log_sums, tissue_sums = expression_scores.calculate_log_sums_and_icr_v2(expression_data, threshQ, k, output_dir)
+    output_files.write_Expression_to_file(expression_data, epi=epi + f_string, id2=id, output_dir=output_dir)  ### added + f_string here to print the positions of fixed amino acids. Quick and dirty
+    output_files.write_LogSums_to_file(log_sums, epi + f_string, id, output_dir)
+    output_files.write_TissueSums_to_file(tissue_sums, epi + f_string, id, output_dir)
     print("Wrote tables")
 
 def task_process_kmer(identifier):
     global queue, fix_k, epi_k, k, output_dir, proteins_split, pep_model, HLA_allel, predictor, search_index, indel_bool#, thread_unifier
-    es = Search_Uniprot.search_for_potential_Epitopes_new_loaded_multicore_indel(epi_k, k, output_dir, fix_k, proteins_split[identifier], search_index[identifier],indel_bool)
+    es = sequence_search.search_for_potential_Epitopes_new_loaded_multicore_indel(epi_k, k, output_dir, fix_k, proteins_split[identifier], search_index[identifier],indel_bool)
     queue.put(es)
 
 def run_new_app_v3_loaded_multicore_kmer(epi_x, k_x, id, output_dir_x, HLA_allele, pep_model_x, predictor_x, model, tokenizer, mlp_model, proteins, kmer):
@@ -304,7 +304,7 @@ def run_new_app_v3_loaded_multicore_kmer(epi_x, k_x, id, output_dir_x, HLA_allel
     pep_model = pep_model_x
     predictor = predictor_x
 
-    expression_databases = "Datenbanken_Ordner_v5"
+    expression_databases = "expression_databases/pipeline"
 
     threshQ = 0.02
     alpha = 0.2
@@ -332,7 +332,7 @@ def run_new_app_v3_loaded_multicore_kmer(epi_x, k_x, id, output_dir_x, HLA_allel
     from multiprocessing import Queue
     shared_queue = Queue()
 
-    for seq in MHCflurry.get_all_kmers(epi, int(kmer)):
+    for seq in mhc_prediction.get_all_kmers(epi, int(kmer)):
         epi_k, fix_k = get_fixed_pos(seq)
         with Pool(initializer=init_worker, initargs=(shared_queue,)) as pool:
             success = False
@@ -371,13 +371,13 @@ def run_new_app_v3_loaded_multicore_kmer(epi_x, k_x, id, output_dir_x, HLA_allel
 
     print(f"Final number of epitopes: {len(epitopes)}")
 
-    Run_Pepsickle.run_pepsickle_new_loaded(epitopes, pep_model, thresh_pcleav=0.5)
+    cleavage_prediction.run_pepsickle_new_loaded(epitopes, pep_model, thresh_pcleav=0.5)
 
-    MHCflurry.predict_new_loaded_once(epitopes, HLA_allele, predictor)
+    mhc_prediction.predict_new_loaded_once(epitopes, HLA_allele, predictor)
 
     tab.calculate(epitopes, alpha)  # calculates and sets tap_score for epitopes
 
-    Epitope.calculate_q_score_new(epitopes)
+    epitope.calculate_q_score_new(epitopes)
     f_string = ""
     for f in fix:
         f_string = f_string + "_" + str(f)
@@ -388,16 +388,16 @@ def run_new_app_v3_loaded_multicore_kmer(epi_x, k_x, id, output_dir_x, HLA_allel
     embedding.do_embedding_loaded_once(epitopes, model, tokenizer)
     mlp_predict.mlp_prediction_loaded(epitopes, output_dir, epi, f_string, hla_string, mlp_model)
 
-    expression_data = Get_Expression.search_expression_databases_new_v4_collapsed(epitopes, expression_databases,
+    expression_data = expression_processing.search_expression_databases_new_v4_collapsed(epitopes, expression_databases,
                                                                                   output_dir, epi, f_string, hla_string)
     print("expression fertig")
 
-    log_sums, tissue_sums = Logsums_and_ICR_calculation.calculate_log_sums_and_icr_v2(expression_data, threshQ, k,
+    log_sums, tissue_sums = expression_scores.calculate_log_sums_and_icr_v2(expression_data, threshQ, k,
                                                                                       output_dir)
-    Output_File.write_Expression_to_file(expression_data, epi=epi + f_string, id2=id,
+    output_files.write_Expression_to_file(expression_data, epi=epi + f_string, id2=id,
                                          output_dir=output_dir)  ### added + f_string here to print the positions of fixed amino acids. Quick and dirty
-    Output_File.write_LogSums_to_file(log_sums, epi + f_string, id, output_dir)
-    Output_File.write_TissueSums_to_file(tissue_sums, epi + f_string, id, output_dir)
+    output_files.write_LogSums_to_file(log_sums, epi + f_string, id, output_dir)
+    output_files.write_TissueSums_to_file(tissue_sums, epi + f_string, id, output_dir)
     print("Wrote tables")
 
 if __name__ == "__main__":

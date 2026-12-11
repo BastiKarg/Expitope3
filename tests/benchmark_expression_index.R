@@ -2,7 +2,7 @@ source('R/runtime.R')
 legacy <- read_gene_expression
 environment(legacy) <- list2env(list(indexed_expression_row=function(...) NULL), parent=environment(read_gene_expression))
 for (tissue in c('GTEX_liver', 'GTEX_brain', 'TCGA-LIHC_tpm')) {
- path <- file.path('tcga_read_counts', paste0(tissue,'.tsv'))
+ path <- file.path('expression_databases/samples', paste0(tissue,'.tsv'))
  gene <- 'ENSG00000000003'
  old_time <- system.time(expected <- legacy(path,gene))['elapsed']
  first_time <- system.time(actual <- read_gene_expression(path,gene))['elapsed']

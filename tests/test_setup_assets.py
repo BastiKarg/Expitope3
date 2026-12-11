@@ -23,10 +23,10 @@ class AssetSetupTests(unittest.TestCase):
     def test_extract_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp); archive=root/'test.zip'
-            with zipfile.ZipFile(archive,'w') as stream: stream.writestr('database5/example.tsv','a\tb\n1\t2\n')
-            install_archive(archive,root,['database5/example.tsv'])
-            self.assertEqual((root/'database5/example.tsv').read_text(),'a\tb\n1\t2\n')
-            with self.assertRaises(FileExistsError): install_archive(archive,root,['database5/example.tsv'])
+            with zipfile.ZipFile(archive,'w') as stream: stream.writestr('database/example.tsv','a\tb\n1\t2\n')
+            install_archive(archive,root,['database/example.tsv'])
+            self.assertEqual((root/'database/example.tsv').read_text(),'a\tb\n1\t2\n')
+            with self.assertRaises(FileExistsError): install_archive(archive,root,['database/example.tsv'])
             with self.assertRaises(ValueError): install_archive(archive,root,['other.tsv'])
             for name in ('../escape','/absolute','C:/escape','..\\escape'):
                 with self.assertRaises(ValueError): checked_target(root,name)

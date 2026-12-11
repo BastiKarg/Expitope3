@@ -7,7 +7,7 @@ python scripts/setup_assets.py
 ```
 
 The installer downloads the public release from
-[Google Drive](https://drive.google.com/drive/folders/1kHRIkiZizO7keuwFLZFrwNDX5haOEoSj),
+[Google Drive release 2026-12-11](https://drive.google.com/drive/folders/18z9_uBZxcCwSH0KxeXJzPdfJ1gwUfqDr),
 checks each part and assembled archive against the SHA-256 values in
 `docs/asset-manifest.json`, then restores the original relative paths.
 It installs its download dependency (`gdown==5.2.0`) in `.venv-assets` when needed.
@@ -23,20 +23,25 @@ alone, for example `python scripts/setup_assets.py --group expression-data`.
 This avoids attempting to overwrite the already installed worker/reference data.
 The installer retries failed transfers three times, then reports the chunk name
 and its browser download link. If a browser download succeeds, save it in
-`.download-cache` under the exact chunk name shown in the error (without the
+`.download-cache/<release-version>/` under the exact chunk name shown in the error (without the
 Drive filename prefix or a `.partial` suffix), then rerun the selected group.
 The normal SHA-256 verification still applies. If Drive refuses downloads in
 the browser too, wait for the restriction to clear; retries cannot remove a
 Drive quota restriction. Do not delete the download cache when retrying.
 
+Each release has its own cache folder, so upgrading does not delete older
+partial downloads. The 2026-12-11 release uses the standardized project paths;
+see [migration instructions](NAMING_MIGRATION.md) to reuse data already installed
+under the previous names. New archive bytes cannot reuse old release chunks.
+
 ## Groups
 
-- `worker-data`: the current FASTA and matching default Pepsickle table in `database5/`.
-- `reference-data`: expression reference tables in `Datenbanken_Ordner_v5/` and
-  `Datenbanken_Ordner_shiny/`, the two used MLP checkpoints in `best_models/`,
+- `worker-data`: the current FASTA and matching default Pepsickle table in `database/`.
+- `reference-data`: expression reference tables in `expression_databases/pipeline/` and
+  `expression_databases/reference/`, the two used MLP checkpoints in `checkpoints/`,
   BLOSUM tables and the HLA list.
 - `expression-data`: TCGA TPM and matched GTEx tissue TSVs, including sample
-  annotations, in `tcga_read_counts/` for the expression explorer.
+  annotations, in `expression_databases/samples/` for the expression explorer.
 
 For example, download only the worker and reference data:
 
@@ -52,7 +57,7 @@ After installing `expression-data`, build the local gene-row indices for fast
 TCGA/GTEx queries (these regenerable files are not included in the download):
 
 ```bash
-python scripts/index_expression.py tcga_read_counts
+python scripts/index_expression.py expression_databases/samples
 ```
 
 See [expression data](EXPRESSION_DATA.md) for indexing details.

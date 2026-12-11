@@ -408,7 +408,7 @@ server <- function(input, output, session) {
     reference_source <- reactive({
         req(input$subdir_selection_server, input$tissue_select_server)
         name <- sub("[.]tsv$", "", strsplit(input$subdir_selection_server, "_EX_", fixed = TRUE)[[1]][2])
-        tryCatch(resolve_reference(file.path(config$data_dir, "Datenbanken_Ordner_shiny"), name, input$tissue_select_server),
+        tryCatch(resolve_reference(file.path(config$data_dir, "expression_databases/reference"), name, input$tissue_select_server),
                  error = function(e) shiny::validate(need(FALSE, conditionMessage(e))))
     })
     output$reference_note <- renderText(reference_source()$note)
@@ -770,8 +770,8 @@ server <- function(input, output, session) {
             data.table::fwrite(do.call(rbind, tables), file, sep = "\t")
         }, contentType = "text/tab-separated-values")
     output$tcga_abb <- DT::renderDataTable({
-        shiny::validate(need(file.exists(file.path(config$data_dir, "tcga_abbreviations")), "Missing tcga_abbreviations dataset"))
-        TCGA_abb <- read.csv(file.path(config$data_dir, "tcga_abbreviations"), header = TRUE, sep = "\t")
+        shiny::validate(need(file.exists(file.path(config$data_dir, "tcga_abbreviations.tsv")), "Missing tcga_abbreviations.tsv dataset"))
+        TCGA_abb <- read.csv(file.path(config$data_dir, "tcga_abbreviations.tsv"), header = TRUE, sep = "\t")
         DT::datatable(TCGA_abb, extensions = c("ColReorder", "Buttons"), options = list(pageLength = 20,
             columnDefs = list(list(visible = FALSE, targets = c(0)))))
     }, server = FALSE, processing = TRUE, DT.warn.size = FALSE, reactivity = F)

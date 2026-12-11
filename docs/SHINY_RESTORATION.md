@@ -21,7 +21,7 @@ tumor/upload tabs are not restored features.
 
 Update after the completed copy: all three UI/help images, tissue metadata,
 abbreviations and the historical reference database folder are present.
-`tcga_read_counts/` contains 33 TPM tables (about 3.3 GB). The app discovers these
+`expression_databases/samples/` contains 33 TPM tables (about 3.3 GB). The app discovers these
 without copying them and derives 60,660 gene mappings from their annotated first
 column when the standalone gene metadata files are absent. Raw-count tables in
 the same folder are not mixed into the TPM explorer. Existing sample column
@@ -41,15 +41,15 @@ installation. Rosetta is not installed; see [Rosetta setup](ROSETTA_SETUP.md).
 The old script points to `/data/project/kanu/alphafold_download_dir` as the
 AlphaFold data directory; search the original storage for its `params/` child.
 
-Expected legacy filenames (standalone gene metadata are now optional):
+Expected filenames (standalone gene metadata are optional):
 
-- `ensg_list`: ENSG identifiers.
-- `ensg_genename.tsv`: columns `ENSG`, `gene`.
+- `gene_ids.txt`: ENSG identifiers.
+- `gene_names.tsv`: columns `ENSG`, `gene`.
 - `tcga_gtex_tissues.tsv`: tissue/body mapping used by the expression views.
-- `tcga_abbreviations`: the original tab-separated abbreviation table.
-- `tcga/`: sample-level expression tables with `id` and sample columns.
-- `Datenbanken_Ordner_shiny/`: original visualization distributions.
-- `www/expitope_logo_v3.png`, `www/exp_scoring_new.png`,
+- `tcga_abbreviations.tsv`: the original tab-separated abbreviation table.
+- `expression_databases/samples/`: sample-level expression tables with `id` and sample columns.
+- `expression_databases/reference/`: original visualization distributions.
+- `www/expitope3_logo.png`, `www/scoring.png`,
   `www/model_score_table.png`: original UI/help images.
 
 Missing data are reported; empty metadata are not synthetic expression data.
@@ -59,8 +59,8 @@ completed Expitope runs. Keep these large datasets outside Git.
 Environment variables configure paths: `EXPITOPE_DATA_DIR`, `EXPITOPE_EXPRESSION_DIR`,
 `EXPITOPE_STRUCTURE_DIR`, `EXPITOPE_QUEUE_DIR`, `EXPITOPE_RESULTS_DIR`.
 Defaults are the repository root, `3d/testing_2`, `running`, and `results`.
-The expression directory defaults to `tcga/` when present, otherwise
-`tcga_read_counts/`. It reads `*_tpm.tsv` files preferentially.
+The expression directory defaults to `expression_databases/samples/`.
+It reads `*_tpm.tsv` files preferentially.
 Windows and the Linux worker must see the same job/result directories, with
 their respective Windows and Linux path mappings.
 

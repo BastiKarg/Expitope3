@@ -11,7 +11,7 @@ def calculate_log_sums_and_icr_v2(expression_data,qthresh,k,ouput_dir):
     normalized_mismatch_weight = [0.95, 0.0477, 0.002498, 0.00027353, 0.00023509] ## Fehler im Expitope2 Paper?
     normalized_mismatch_weight = [1, 0.0477, 0.002498, 0.00027353, 0.00023509] ## Fehler im Expitope2 Paper?
 
-    tissue_weights = pd.read_csv('tissue_weights_exp4.unix_lowercase_unique', header=None, sep="\t")
+    tissue_weights = pd.read_csv('tissue_weights.tsv', header=None, sep="\t")
 
     for df in expression_data:  ### BASTI was wird denn hier gemacht?
         tissue_profile = pd.DataFrame()

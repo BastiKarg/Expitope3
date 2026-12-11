@@ -7,7 +7,7 @@ Use the importer below to create the explorer tables; raw counts remain excluded
 The existing reference database tables contain tissue summaries and cannot
 reconstruct sample distributions for boxplots, violin plots or beeswarms.
 
-Place files alongside the existing TPM files in `tcga_read_counts/`, or choose
+Place files alongside the existing TPM files in `expression_databases/samples/`, or choose
 a directory with `EXPITOPE_EXPRESSION_DIR` before starting Shiny.
 Example filename: `GTEX_liver.tsv` (match the `tissue` column in
 `tcga_gtex_tissues.tsv` exactly for anatomical grouping).
@@ -29,7 +29,7 @@ ENSG00000000005	0	0.2	1.1
   rather than fabricated zero expression.
 - `tcga_gtex_tissues.tsv` supplies `tissue`, `project`, `body` mappings.
   The existing TCGA-derived gene names are reused when standalone
-  `ensg_genename.tsv` / `ensg_list` are absent.
+  `gene_names.tsv` / `gene_ids.txt` are absent.
 
 The importer includes `GTEX*.tsv` alongside `*_tpm.tsv`; raw TCGA count files in
 that directory are excluded. Files ending `_tpm.tsv` use the existing annotated
@@ -44,7 +44,7 @@ https://www.gtexportal.org/home/downloads/adult-gtex/overview (not gene reads,
 median TPMs, transcript TPMs or LCM). Compressed or extracted files are supported:
 
 ```sh
-python scripts/prepare_gtex.py tcga_read_counts tcga_read_counts
+python scripts/prepare_gtex.py expression_databases/samples expression_databases/samples
 ```
 
 The converter streams rows, strips ENSG versions, preserves numeric TPM and
@@ -80,7 +80,7 @@ processing/batch differences; these plots are descriptive comparisons.
 After importing or replacing expression tables, build the optional row indexes:
 
 ```sh
-python scripts/index_expression.py tcga_read_counts
+python scripts/index_expression.py expression_databases/samples
 ```
 
 The Shiny loader automatically uses adjacent `.tsv.gidx` files to read just the

@@ -1,6 +1,6 @@
 """Protein sequence matching, fixed positions, and indel searches."""
 
-from Epitope import Epitope
+from epitope import Epitope
 
 from tqdm import tqdm
 

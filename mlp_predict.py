@@ -2,7 +2,7 @@
 
 import os
 
-from model.MLP_f1_strong_dropout import MLP
+from model.mlp import MLP
 
 import csv
 

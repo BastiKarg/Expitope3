@@ -4,14 +4,21 @@ _*.py
 _reachability.json
 
 # Research assets and runtime output (distributed separately)
-database5/
-Datenbanken_Ordner_v5/
-best_models/
+database/
+expression_databases/pipeline/
+checkpoints/
 results/
 running/
 recent_finish/
 blosum/
 hla_list*
+hla_alleles.txt
+# Keep pre-migration installations private until migrated.
+database5/
+Datenbanken_Ordner_v5/
+Datenbanken_Ordner_shiny/
+tcga_read_counts/
+best_models/
 app_local.R
 app_skripte.R
 3d/
@@ -21,12 +28,14 @@ kanu/
 .RData
 .Rproj.user/
 tcga/
-tcga_read_counts/
+expression_databases/samples/
 dataset/
 model/
 ensg_list
 ensg_genename.tsv
-Datenbanken_Ordner_shiny/
+gene_ids.txt
+gene_names.tsv
+expression_databases/reference/
 environment_expitope3.yml
 requirements_expitope3.txt
 

@@ -53,10 +53,10 @@ def track_job(path, root=Path("."), raise_errors=False):
     manifest.update(worker_revision=revision, tracked_changes_present=dirty, input_fields=fields,
                     started_at=state["started_at"],
                     cleavage_default_only=os.environ.get("EXPITOPE_PEPSICKLE_DEFAULT_ONLY", "1") == "1")
-    assets = [root / "database5/Expitope3_final_clean_database_singlev3.fa_new_clean"]
-    assets += list((root / "database5").glob("pepsickle_*.tsv"))
-    assets += list((root / "best_models").glob("*.ckpt"))
-    assets += list((root / "Datenbanken_Ordner_v5").glob("*.tsv"))
+    assets = [root / "database/Expitope3_seq_database.fasta"]
+    assets += list((root / "database").glob("pepsickle_*.tsv"))
+    assets += list((root / "checkpoints").glob("*.ckpt"))
+    assets += list((root / "expression_databases/pipeline").glob("*.tsv"))
     manifest["assets"] = [{"path": str(p), "bytes": p.stat().st_size,
                             "mtime_ns": p.stat().st_mtime_ns} for p in assets if p.exists()]
     save_json(manifest_path, manifest)
