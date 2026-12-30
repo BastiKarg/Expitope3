@@ -69,20 +69,14 @@ server <- function(input, output, session) {
             paste(files, collapse = ", ")
         }
     })
-    files_reactive <- reactivePoll(intervalMillis = 1000, session = session, checkFunc = function() {
+    files_reactive <- reactivePoll(intervalMillis = 10000, session = session, checkFunc = function() {
         list.files(directory)
     }, valueFunc = function() {
         files <- list.files(directory)
         updateSelectInput(session, "file_selection", choices = files, selected = isolate(input$file_selection))
         files
     })
-    files_reactive_server <- reactivePoll(intervalMillis = 1000, session = session, checkFunc = function() {
-        list.files(directory)
-    }, valueFunc = function() {
-        files <- list.files(directory)
-        updateSelectInput(session, "file_selection_server", choices = files, selected = isolate(input$file_selection_server))
-        files
-    })
+    files_reactive_server <- files_reactive
     files_reactive_running <- reactivePoll(1000, session,
         checkFunc = function() queue_listing(config$queue_dir),
         valueFunc = function() queue_listing(config$queue_dir))
@@ -346,13 +340,7 @@ server <- function(input, output, session) {
                   15, 17, 18, 28)))))
         })
     })
-    files_reactive_server <- reactivePoll(intervalMillis = 1000, session = session, checkFunc = function() {
-        list.files(directory)
-    }, valueFunc = function() {
-        files <- list.files(directory)
-        updateSelectInput(session, "file_selection_server", choices = files, selected = isolate(input$file_selection_server))
-        files
-    })
+    files_reactive_server <- files_reactive
     updateSelectInput(session, "file_selection_server", choices = basename(list.dirs(directory, recursive = FALSE)))
     observeEvent(input$file_selection_server, {
         folder <- file.path(directory, input$file_selection_server)

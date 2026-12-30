@@ -10,6 +10,8 @@ and the restored Shiny interface (`app.R`, with modules in `R/`). See
 [restoration status](docs/SHINY_RESTORATION.md). Databases, trained checkpoints,
 generated results and historical source copies are distributed separately.
 
+For university server access and operation, see [server operations](docs/SERVER_OPERATIONS.md).
+
 Updating an existing installation? Follow the
 [path migration instructions](docs/NAMING_MIGRATION.md) before restarting the app
 or worker. Existing data can be renamed in place without downloading it again.

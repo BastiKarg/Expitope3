@@ -38,6 +38,25 @@ import time
 
 from mhcflurry import class1_presentation_predictor as mhc
 
+def worker_limit():
+    """Maximum child processes per job. Set EXPITOPE_WORKERS to override."""
+    try:
+        count = int(os.environ.get("EXPITOPE_WORKERS", "8"))
+    except ValueError:
+        raise ValueError("EXPITOPE_WORKERS must be a positive integer") from None
+    if count < 1:
+        raise ValueError("EXPITOPE_WORKERS must be a positive integer")
+    return min(count, os.cpu_count() or 1)
+
+def split_database(proteins):
+    """Split entries evenly across available workers, retaining global offsets."""
+    if not len(proteins):
+        raise ValueError("The sequence database is empty")
+    count = min(worker_limit(), len(proteins))
+    parts = np.array_split(np.asarray(proteins, dtype="object"), count)
+    offsets = np.cumsum([0] + [len(part) for part in parts[:-1]]).tolist()
+    return parts, offsets
+
 def init_worker(shared_queue):
     global queue
     queue = shared_queue
@@ -146,7 +165,7 @@ def run_waiting_loaded_multicore(job_path=None, once=False):
         while len(list_full_paths(file_path)) == 0:
             time.sleep(1)
         else:
-            job_todo = job_path or max(list_full_paths(file_path), key=os.path.getctime)
+            job_todo = job_path or min(list_full_paths(file_path), key=lambda path: (os.path.getmtime(path), path))
             with track_job(job_todo, raise_errors=once) as job:
                 if (len(job) == 7):
                     epi, hla, mismatches, outdir, pep_modle, mlp_num, kmer = job
@@ -238,16 +257,15 @@ def run_new_app_v3_loaded_multicore(epi_x, k_x, id, output_dir_x, HLA_allele, pe
     pcleav_predictor = "normal"
     epi, fix = get_fixed_pos(epi)
 
-    number_of_task = 15
+    proteins_split, search_index = split_database(proteins)
+    number_of_task = len(proteins_split)
     print("Starting " + str(number_of_task) + " tasks")
-    proteins_split = np.array_split(np.asarray(proteins,dtype="object"), number_of_task)
-    search_index = np.cumsum([0] + [len(part) for part in proteins_split[:-1]]).tolist()
     epitopes = set()
     shared_queue = SimpleQueue()
     print("Indel is " + str(indel_bool))
     print("starting with pool")
 
-    with Pool(initializer=init_worker, initargs=(shared_queue,)) as pool:
+    with Pool(processes=number_of_task, initializer=init_worker, initargs=(shared_queue,)) as pool:
         _ = pool.map_async(task_process, range(number_of_task))
         for _ in range(number_of_task):
             epitopes.update(shared_queue.get())
@@ -312,15 +330,11 @@ def run_new_app_v3_loaded_multicore_kmer(epi_x, k_x, id, output_dir_x, HLA_allel
     pcleav_predictor = "normal"
     epi, fix = get_fixed_pos(epi)
 
-    number_of_task = 24
+    proteins_split, search_index = split_database(proteins)
+    number_of_task = len(proteins_split)
     thread_unifier = []
 
     print("Starting " + str(number_of_task) + " tasks")
-    proteins_split = np.array_split(np.asarray(proteins, dtype="object"), number_of_task)
-
-    search_index = [0]
-    for i in range(len(proteins_split)):
-        search_index.append(search_index[-1] + len(proteins_split[i]))
     print(search_index)
     epitopes = set()
     shared_queue = SimpleQueue()
@@ -334,7 +348,7 @@ def run_new_app_v3_loaded_multicore_kmer(epi_x, k_x, id, output_dir_x, HLA_allel
 
     for seq in mhc_prediction.get_all_kmers(epi, int(kmer)):
         epi_k, fix_k = get_fixed_pos(seq)
-        with Pool(initializer=init_worker, initargs=(shared_queue,)) as pool:
+        with Pool(processes=number_of_task, initializer=init_worker, initargs=(shared_queue,)) as pool:
             success = False
 
             for attempt in range(max_retries):

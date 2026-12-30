@@ -2,7 +2,7 @@
 configure_ux <- function(input, output, session, config, HLAset) {
   session$userData$last_job <- reactiveVal(NULL)
   observe({
-    invalidateLater(2000, session)
+    invalidateLater(10000, session)
     folders <- list.dirs(config$results_dir, recursive = FALSE, full.names = TRUE)
     ids <- basename(folders[file.exists(file.path(folders, "job.json"))])
     selected <- isolate(session$userData$last_job())
@@ -23,7 +23,9 @@ configure_ux <- function(input, output, session, config, HLAset) {
   output$job_progress <- renderUI({
     state <- current_job()
     if (is.null(state)) return(helpText("Submit an analysis to track its status here."))
-    tags$div(class = "well", role = "status", strong(paste("Job:", state$status)),
+    elapsed <- job_elapsed_text(state$started_at, state$finished_at)
+    tags$div(class = "well", role = "status", `aria-live` = "polite", strong(paste("Job:", state$status)),
+      if (!is.null(elapsed)) p(paste("Elapsed:", elapsed)),
       p(state$job_id), if (!is.null(state$started_at)) p(paste("Started (UTC):", state$started_at)),
       if (!is.null(state$finished_at)) p(paste("Finished (UTC):", state$finished_at)),
       if (!is.null(state$error)) p(state$error),
@@ -114,6 +116,7 @@ configure_ux <- function(input, output, session, config, HLAset) {
     paste("Selected cohorts:", paste(labels, collapse = "; "))
   })
 }
+
 
 selection_controls <- function(prefix, selection, plot_id, input, output, session) {
   output[[paste0(prefix, "_count")]] <- renderText({

@@ -1,4 +1,20 @@
 # Shared-filesystem contract: Windows Shiny and Linux workers see the same files.
+job_elapsed_text <- function(start, finish = NULL) {
+  if (is.null(start) || !length(start)) return(NULL)
+  parse_time <- function(x) as.POSIXct(sub("Z$", "+0000", sub("[+]00:00$", "+0000", x)),
+                                       format = "%Y-%m-%dT%H:%M:%OS%z", tz = "UTC")
+  tryCatch({
+    seconds <- as.numeric(difftime(if (is.null(finish)) Sys.time() else parse_time(finish), parse_time(start), units = "secs"))
+    if (!is.finite(seconds) || seconds < 0) return(NULL)
+    sprintf("%dh %02dm %02ds", floor(seconds / 3600), floor(seconds / 60) %% 60, floor(seconds) %% 60)
+  }, error = function(e) NULL)
+}
+
+positive_setting <- function(name, default) {
+  value <- suppressWarnings(as.integer(Sys.getenv(name, unset = as.character(default))))
+  if (is.na(value) || value < 1L) stop(name, " must be a positive integer")
+  value
+}
 beeswarm_data <- function(df, tissues, limits) {
   # Keep source-column order so point order and swarm placement stay unchanged.
   selected <- intersect(names(df)[seq.int(29L, ncol(df))], tissues)

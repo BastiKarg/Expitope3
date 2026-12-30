@@ -40,6 +40,7 @@ def track_job(path, root=Path("."), raise_errors=False):
     state = json.loads(status_path.read_text()) if status_path.exists() else {}
     state.pop("error", None)
     state.update(job_id=job_id, status="running", started_at=timestamp(), input_file=str(claimed))
+    state.pop("finished_at", None)
     save_json(status_path, state)
     shutil.copy2(claimed, folder / "input.job")
     manifest_path = folder / "manifest.json"
@@ -52,7 +53,13 @@ def track_job(path, root=Path("."), raise_errors=False):
         revision, dirty = "unknown", None
     manifest.update(worker_revision=revision, tracked_changes_present=dirty, input_fields=fields,
                     started_at=state["started_at"],
+                    worker_limit=os.environ.get("EXPITOPE_WORKERS", "8"),
                     cleavage_default_only=os.environ.get("EXPITOPE_PEPSICKLE_DEFAULT_ONLY", "1") == "1")
+    try:
+        release = json.loads((root / "docs/asset-manifest.json").read_text(encoding="utf-8"))
+        manifest["data_release"] = release.get("version")
+    except (OSError, ValueError):
+        manifest["data_release"] = None
     assets = [root / "database/Expitope3_seq_database.fasta"]
     assets += list((root / "database").glob("pepsickle_*.tsv"))
     assets += list((root / "checkpoints").glob("*.ckpt"))
