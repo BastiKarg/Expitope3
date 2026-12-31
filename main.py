@@ -146,7 +146,15 @@ def run_waiting_loaded_multicore(job_path=None, once=False):
     proteinDB="database/Expitope3_seq_database.fasta"
     proteins = list(SeqIO.parse(open(proteinDB),'fasta'))
 
-    mlp_models_loaded = [mlp_predict.MLP.load_from_checkpoint("./checkpoints/classifier_default.ckpt", weights_only=True), mlp_predict.MLP.load_from_checkpoint("./checkpoints/classifier_atlas.ckpt", weights_only=True), mlp_predict.MLP.load_from_checkpoint("./checkpoints/classifier_default.ckpt", weights_only=True)]
+    # These checkpoints were trained on a GPU host, so the tensors inside them
+    # carry a CUDA location. Without map_location torch refuses to read them on
+    # a machine without a GPU, which is what the web server is.
+    checkpoints = ("./checkpoints/classifier_default.ckpt",
+                   "./checkpoints/classifier_atlas.ckpt",
+                   "./checkpoints/classifier_default.ckpt")
+    mlp_models_loaded = [mlp_predict.MLP.load_from_checkpoint(path, weights_only=True,
+                                                              map_location=device)
+                         for path in checkpoints]
     mlp_models_loaded[0].eval()
 
     mlp_models_loaded[1].eval()
