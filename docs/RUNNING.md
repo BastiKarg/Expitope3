@@ -60,6 +60,20 @@ missing, which makes it a cheap check before starting the worker.
 Keep the worker terminal running while submitting from Shiny. Its startup loads
 models and can take time before it consumes jobs.
 
+To keep it running beyond one login, start it detached:
+
+```bash
+bash scripts/run_worker_screen.sh
+```
+
+The session is named `expitope3-worker`, overridable through `EXPITOPE_SCREEN`,
+and output goes to a timestamped file under `logs/`. Because main.py holds no
+lock and claiming a job file is not atomic, the script refuses to start while a
+session of that name exists; it cannot see a session owned by another account,
+so run one worker per queue and keep it under one account. A screen session does
+not survive a reboot: use a systemd unit with `Restart=always` for a permanent
+deployment.
+
 For this first deployment, use the default `running/`, `results/` and
 `recent_finish/` directories in the shared checkout. UI environment overrides
 alone do not reconfigure the existing Python worker's hard-coded paths.

@@ -67,3 +67,6 @@ old_server_logic/
 .online-access/
 .download-cache/
 .venv-assets/
+
+# Worker session logs
+logs/
