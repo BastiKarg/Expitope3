@@ -32,10 +32,16 @@ RHEL-compatible systems; on Rocky or RHEL 8 that turns the run into minutes:
 
 ```bash
 EXPITOPE_R_REPO=https://packagemanager.posit.co/cran/__linux__/centos8/latest \
-  EXPITOPE_R_PKG_TYPE=binary Rscript scripts/install_shiny_dependencies.R
+  Rscript scripts/install_shiny_dependencies.R
 ```
 
-Replace `centos8` with the path for the distribution in use. Deactivate any
+Set only the repository. R knows the package type `binary` on Windows and macOS
+only; on Linux the service hands out its prebuilt packages through the ordinary
+source path, so `EXPITOPE_R_PKG_TYPE` must stay unset there.
+
+`centos8` is the name Posit gives the RHEL 8 binary interface, which Rocky 8
+shares; replace it with the path for the distribution in use. Nothing is
+installed outside `.r-library`. Deactivate any
 conda environment first: its `make` and its own R shadow the system ones, and
 mixing the two toolchains makes configure fail with `C++ compiler cannot create
 executables`.

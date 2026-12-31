@@ -6,9 +6,13 @@ dir.create(library_path, recursive = TRUE, showWarnings = FALSE)
 .libPaths(c(library_path, .libPaths()))
 # Compiling well over a hundred packages from source takes hours and needs a
 # complete toolchain. Posit's package manager serves a dated CRAN snapshot and,
-# for RHEL-compatible systems, prebuilt binaries. To use it on Rocky/RHEL 8:
+# for RHEL-compatible systems, prebuilt binaries. To use it on Rocky/RHEL 8 set
+# only the repository; centos8 is Posit's name for the RHEL 8 ABI family, which
+# Rocky 8 belongs to:
 #   EXPITOPE_R_REPO=https://packagemanager.posit.co/cran/__linux__/centos8/latest
-#   EXPITOPE_R_PKG_TYPE=binary
+# Leave EXPITOPE_R_PKG_TYPE alone there. R knows type "binary" only on Windows
+# and macOS; on Linux that service hands out its prebuilt packages through the
+# ordinary source path instead, triggered by the user agent set below.
 # Defaults reproduce the previous behaviour, so nothing changes unless set.
 repository <- Sys.getenv("EXPITOPE_R_REPO", unset = "https://cloud.r-project.org")
 package_type <- Sys.getenv("EXPITOPE_R_PKG_TYPE",
@@ -19,11 +23,14 @@ options(repos = c(CRAN = repository), timeout = 600)
 options(HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(),
                                 paste(getRversion(), R.version$platform,
                                       R.version$arch, R.version$os)))
-cat("Repository:", repository, "\nPaketart:  ", package_type, "\nBibliothek:", library_path, "\n")
 if (package_type == "binary" && .Platform$OS.type != "windows" &&
-    !grepl("__linux__", repository, fixed = TRUE))
-  warning("Binary packages on Linux need a package-manager repository that carries them; ",
-          "EXPITOPE_R_REPO does not look like one.", call. = FALSE)
+    Sys.info()[["sysname"]] != "Darwin") {
+  warning("R does not support type 'binary' on this platform; falling back to 'source'. ",
+          "A package-manager repository still serves prebuilt packages that way.",
+          call. = FALSE)
+  package_type <- "source"
+}
+cat("Repository:", repository, "\nPaketart:  ", package_type, "\nBibliothek:", library_path, "\n")
 packages <- c(
   "jsonlite", "writexl", "shiny", "ggplot2", "plotly", "ggbeeswarm", "data.table", "tidyr",
   "magrittr", "dplyr", "stringr", "zip", "shinyBS", "Hmisc", "gdata",
