@@ -1,9 +1,12 @@
+import os
+import subprocess
 import tempfile
 import unittest
 import zipfile
 import stat
 from unittest.mock import Mock, patch
 from pathlib import Path
+from scripts import setup_assets
 from scripts.setup_assets import install_archive, checked_target, download_part
 
 class AssetSetupTests(unittest.TestCase):
@@ -43,3 +46,22 @@ class AssetSetupTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 install_archive(archive, root, ['link'])
             self.assertFalse((root / 'link').exists())
+
+    def test_bootstrap_reports_missing_pip_and_clears_environment(self):
+        # A private environment without pip must not be left behind: the path
+        # check in bootstrap_gdown would reuse it and fail on every later run.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            interpreter = root / '.venv-assets' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+            interpreter.parent.mkdir(parents=True)
+            interpreter.write_text('stub')
+            failure = subprocess.CalledProcessError(1, ['python', '-m', 'pip'], stderr='No module named pip')
+            with patch.object(setup_assets, 'ROOT', root), \
+                 patch.object(setup_assets.subprocess, 'check_call', side_effect=failure):
+                with self.assertRaises(SystemExit) as caught:
+                    setup_assets.bootstrap_gdown()
+            message = str(caught.exception)
+            self.assertIn('requirements-assets.txt', message)
+            self.assertIn('ensurepip', message)
+            self.assertNotIn('requirements.txt -', message)
+            self.assertFalse((root / '.venv-assets').exists())

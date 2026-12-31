@@ -1,0 +1,4 @@
+# Download helper for scripts/setup_assets.py only.
+# Deliberately separate from requirements.txt, which pins the scientific runtime:
+# fetching the data release must not pull in TensorFlow, Torch or MHCflurry.
+gdown==5.2.0

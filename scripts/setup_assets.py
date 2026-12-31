@@ -2,6 +2,8 @@
 
 Run: python scripts/setup_assets.py [--group worker-data reference-data expression-data]
 Python packages are installed in a private .venv-assets environment on first use.
+Where that environment comes up without pip, install requirements-assets.txt into
+the environment you are using instead and run this script again.
 """
 import argparse
 import hashlib
@@ -17,6 +19,7 @@ import venv
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+GDOWN_REQUIREMENT = 'gdown==5.2.0'
 
 
 def download_part(download, part, pending):
@@ -82,6 +85,38 @@ def install_archive(archive, root, allowed, overwrite=False):
                 temporary.unlink(missing_ok=True)
 
 
+def bootstrap_gdown():
+    """Re-run this script in a private environment that provides gdown."""
+    environment = ROOT / '.venv-assets'
+    python = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+    if not python.exists():
+        venv.EnvBuilder(with_pip=True).create(environment)
+    try:
+        subprocess.check_call([str(python), '-m', 'pip', 'install', GDOWN_REQUIREMENT])
+    except subprocess.CalledProcessError as error:
+        # A virtual environment built from a conda environment, or from an
+        # interpreter whose ensurepip carries no bundled wheels, comes up
+        # without pip, so the install above cannot run at all. Remove it:
+        # otherwise the path check above keeps reusing the unusable copy and
+        # every later run fails here for a reason that is no longer the cause.
+        shutil.rmtree(environment, ignore_errors=True)
+        raise SystemExit(
+            f'Could not install {GDOWN_REQUIREMENT} into {environment}.\n'
+            f'That environment came up without pip, which happens when the interpreter\n'
+            f'running this script has no working ensurepip (a conda environment, or a\n'
+            f'distribution that ships ensurepip without wheels).\n'
+            f'\n'
+            f'Install the download helper into the environment you are already using:\n'
+            f'    {sys.executable} -m pip install -r {ROOT / "requirements-assets.txt"}\n'
+            f'then run this script again; it will import gdown directly and skip this step.\n'
+            f'Do not install requirements.txt for this: it pins the scientific runtime.\n'
+            f'\n'
+            f'The unusable environment was removed, so a later run can rebuild it.\n'
+            f'Installer response: {error}') from None
+    # Propagate the child exit status without a misleading second traceback.
+    raise SystemExit(subprocess.call([str(python), str(Path(__file__).resolve()), *sys.argv[1:]]))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--group', nargs='+', choices=['worker-data', 'reference-data', 'expression-data'])
@@ -94,13 +129,7 @@ def main():
         try:
             import gdown
         except ImportError:
-            environment = ROOT / '.venv-assets'
-            python = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-            if not python.exists():
-                venv.EnvBuilder(with_pip=True).create(environment)
-            subprocess.check_call([str(python), '-m', 'pip', 'install', 'gdown==5.2.0'])
-            # Propagate the child exit status without a misleading second traceback.
-            raise SystemExit(subprocess.call([str(python), str(Path(__file__).resolve()), *sys.argv[1:]]))
+            bootstrap_gdown()
     # Keep partially downloaded older releases intact when layouts change.
     cache = ROOT / '.download-cache' / manifest['version']
     cache.mkdir(parents=True, exist_ok=True)

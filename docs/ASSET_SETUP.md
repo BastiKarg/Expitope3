@@ -13,6 +13,19 @@ checks each part and assembled archive against the SHA-256 values in
 It installs its download dependency (`gdown==5.2.0`) in `.venv-assets` when needed.
 On Linux, Python's `venv` support must be installed first.
 
+A virtual environment created from a conda environment, or from an interpreter
+whose `ensurepip` carries no bundled wheels, comes up without pip, so that
+install cannot run. The installer then removes the unusable `.venv-assets` and
+asks you to install the helper into the environment you are already using:
+
+```bash
+python -m pip install -r requirements-assets.txt
+```
+
+Rerun the installer afterwards; it imports `gdown` directly and skips the
+private environment. Do not install `requirements.txt` for this purpose: it
+pins the scientific runtime and is unrelated to downloading the release.
+
 Allow **40 GB of free disk space** for all groups, including the download cache.
 The release is approximately 6.3 GB compressed and 18.4 GB extracted.
 Drive transfer quotas may temporarily interrupt downloads. Rerun the same command
