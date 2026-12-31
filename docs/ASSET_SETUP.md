@@ -34,8 +34,11 @@ to resume downloads; verified cache files are reused.
 If a later group fails after earlier groups were installed, resume that group
 alone, for example `python scripts/setup_assets.py --group expression-data`.
 This avoids attempting to overwrite the already installed worker/reference data.
-The installer retries failed transfers three times, then reports the chunk name
-and its browser download link. If a browser download succeeds, save it in
+The installer retries failed transfers three times. A quota refuses shareable-link
+resolution well before it refuses the file itself, and the download helper then
+reports a permissions problem although the sharing setting is unchanged, so the
+installer next requests the file endpoint directly. Only when that is also
+refused does it report the chunk name and its browser download link. If a browser download succeeds, save it in
 `.download-cache/<release-version>/` under the exact chunk name shown in the error (without the
 Drive filename prefix or a `.partial` suffix), then rerun the selected group.
 The normal SHA-256 verification still applies. If Drive refuses downloads in

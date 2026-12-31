@@ -15,11 +15,41 @@ import stat
 import subprocess
 import sys
 import time
+import urllib.request
 import venv
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 GDOWN_REQUIREMENT = 'gdown==5.2.0'
+DIRECT_DOWNLOAD = 'https://drive.usercontent.google.com/download?id={drive_id}&export=download&confirm=t'
+
+
+def download_direct(part, pending):
+    """Fetch a part from the file endpoint, skipping shareable-link resolution.
+
+    gdown resolves a shareable link before it transfers anything, and a
+    download quota makes that resolution return an interstitial page instead of
+    the file. gdown then reports a permissions problem, although the sharing
+    setting is unchanged. The endpoint used here serves the bytes of a
+    link-shared file directly, so it still delivers while resolution is
+    refused. Written to a separate name: a partial file left behind by the
+    resolution step can be an error page, and appending to it would corrupt the
+    part in a way the checksum would only catch after the whole transfer.
+    """
+    address = DIRECT_DOWNLOAD.format(drive_id=part['drive_id'])
+    request = urllib.request.Request(address, headers={'User-Agent': 'expitope3-setup-assets'})
+    temporary = pending.with_name(pending.name + '.direct')
+    with urllib.request.urlopen(request, timeout=60) as response:
+        kind = (response.headers.get_content_type() or '').lower()
+        if kind.startswith('text/'):
+            raise RuntimeError(f'the endpoint served a {kind} page instead of the file, '
+                               f'so the restriction is still in effect')
+        try:
+            with temporary.open('wb') as stream:
+                shutil.copyfileobj(response, stream, 1024 * 1024)
+            os.replace(temporary, pending)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def download_part(download, part, pending):
@@ -34,13 +64,23 @@ def download_part(download, part, pending):
         if attempt < 2:
             print(f'Download interrupted for {part["name"]}; retrying...', file=sys.stderr)
             time.sleep(5 * (attempt + 1))
+    # Link resolution has failed three times. A quota refuses resolution well
+    # before it refuses the file itself, so try the file endpoint directly.
+    print(f'Link resolution failed for {part["name"]}; trying the file endpoint...', file=sys.stderr)
+    try:
+        download_direct(part, pending)
+        return
+    except Exception as exc:
+        direct = str(exc)
     raise RuntimeError(
         f'Could not download {part["name"]}. Verified downloads have been kept.\n'
         f'Drive may be temporarily limiting downloads; this error alone does not prove a permissions problem.\n'
+        f'A quota is the usual cause even when the message mentions permissions.\n'
         f'Retry later with --group {part["name"].split(".zip.")[0]}.\n'
         f'Or download https://drive.google.com/file/d/{part["drive_id"]}/view in your browser\n'
         f'and save the file as {pending.with_suffix("")} (the installer will verify it).\n'
-        f'Download service response: {error}')
+        f'Download service response: {error}\n'
+        f'File endpoint response: {direct}')
 
 
 def sha256(path):
