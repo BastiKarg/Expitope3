@@ -26,6 +26,20 @@ worker, CUDA and Rosetta are not required to inspect existing output.
 Rscript must be on PATH, or use its full installed path. RStudio can also run
 `shiny::runApp('.')`. RStudio Server is not required to serve the interface.
 
+On Linux the installer builds every package from source, which takes hours and
+needs a complete toolchain. The Posit package manager serves prebuilt packages for
+RHEL-compatible systems; on Rocky or RHEL 8 that turns the run into minutes:
+
+```bash
+EXPITOPE_R_REPO=https://packagemanager.posit.co/cran/__linux__/centos8/latest \
+  EXPITOPE_R_PKG_TYPE=binary Rscript scripts/install_shiny_dependencies.R
+```
+
+Replace `centos8` with the path for the distribution in use. Deactivate any
+conda environment first: its `make` and its own R shadow the system ones, and
+mixing the two toolchains makes configure fail with `C++ compiler cannot create
+executables`.
+
 ## Run new predictions (Linux/WSL)
 
 Use the same checkout and shared data directories as the Windows UI, e.g.
