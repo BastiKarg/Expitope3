@@ -8,6 +8,10 @@ options(repos = c(CRAN = "https://cloud.r-project.org"), timeout = 600)
 packages <- c(
   "jsonlite", "writexl", "shiny", "ggplot2", "plotly", "ggbeeswarm", "data.table", "tidyr",
   "magrittr", "dplyr", "stringr", "zip", "shinyBS", "Hmisc", "gdata",
+  # online_server/access.R builds workspace keys with openssl::rand_bytes and
+  # hashes them with openssl::sha256, so the online deployment cannot start
+  # without it. The desktop app does not use it, but installing it is cheap.
+  "openssl",
   "shinyWidgets", "colourpicker", "htmlwidgets", "shinyjs", "shinycssloaders",
   "DT", "NGLVieweR", "Rpdb", "ggpubr", "rmarkdown", "pandoc", "BiocManager"
 )

@@ -39,9 +39,26 @@ bash scripts/run_worker.sh
 
 Supply the database, precomputed cleavage tables, checkpoints and model caches
 listed in the root README before starting. The installer installs Python
-packages; it does not provision research data or silently download all model
-weights. Keep the worker terminal running while submitting from Shiny. Its
-startup loads models and can take time before it consumes jobs.
+packages and fetches the MHCflurry presentation models, because
+`Class1PresentationPredictor.load()` fails without them; it does not provision
+research data or silently download all remaining model weights.
+
+Where an environment already provides the Python packages, for example a conda
+environment that predates this checkout, `scripts/run_worker.sh` accepts it
+directly through `VENV_DIR` and `scripts/setup_worker.sh` can be skipped. Fetch
+the presentation models once in that case, exporting `MHCFLURRY_DATA_DIR` first
+if they are to be shared with the Shiny service account:
+
+```bash
+mhcflurry-downloads fetch models_class1_presentation
+mhcflurry-downloads path models_class1_presentation
+```
+
+The second command prints the directory and exits non-zero while the download is
+missing, which makes it a cheap check before starting the worker.
+
+Keep the worker terminal running while submitting from Shiny. Its startup loads
+models and can take time before it consumes jobs.
 
 For this first deployment, use the default `running/`, `results/` and
 `recent_finish/` directories in the shared checkout. UI environment overrides

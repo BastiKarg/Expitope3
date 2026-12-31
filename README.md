@@ -71,7 +71,10 @@ reference-protein order consistent with the precomputed cleavage tables:
 - `checkpoints/classifier_default.ckpt`
 - `checkpoints/classifier_atlas.ckpt`
 - Tissue expression tables in `expression_databases/pipeline/`
-- MHCflurry presentation models in its configured model cache
+- MHCflurry presentation models in its configured model cache, fetched with
+  `mhcflurry-downloads fetch models_class1_presentation` (`scripts/setup_worker.sh`
+  does this for you; set `MHCFLURRY_DATA_DIR` first to place them outside the
+  invoking account's home directory)
 - The Hugging Face model `Rostlab/prot_t5_xl_half_uniref50-enc`
 
 The small tissue-weight lookup `tissue_weights.tsv` is

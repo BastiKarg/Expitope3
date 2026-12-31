@@ -10,4 +10,12 @@ if [[ ${EXPITOPE_CPU_ONLY:-0} == 1 ]]; then
     "$venv_dir/bin/python" -m pip install 'torch==1.13.1+cpu' --index-url https://download.pytorch.org/whl/cpu
 fi
 "$venv_dir/bin/python" -m pip install -r requirements.txt
+# main.py calls Class1PresentationPredictor.load(), which needs weights that pip
+# does not supply. They are fetched into MHCFLURRY_DATA_DIR when that is set,
+# otherwise under the invoking account's home directory: export it beforehand to
+# share one copy between the worker and the Shiny service account. "path" exits
+# non-zero only when the download is missing, which keeps a rerun cheap.
+if ! "$venv_dir/bin/mhcflurry-downloads" path models_class1_presentation >/dev/null 2>&1; then
+    "$venv_dir/bin/mhcflurry-downloads" fetch models_class1_presentation
+fi
 printf '\nDependencies installed. Supply the assets listed in README.md before starting the worker.\n'
